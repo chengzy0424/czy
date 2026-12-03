@@ -24,14 +24,35 @@ test('all six passages share a finite continuous and reversible camera path',()=
  assert.equal(scrollToChapter(4400,anchors),4+200/1300);
 });
 
-async function geometryWorld(mobile=false){
+async function geometryWorld(mobile=false,deferLaterChapters=false){
  // No browser renderer here: fake only the 2D cover painter so actual Three geometry can be checked.
  const gradient={addColorStop(){}};
  const context=new Proxy({}, {get:(_,key)=>key==='createLinearGradient'?()=>gradient:()=>{},set:()=>true});
  const doc={createElement:()=>({width:0,height:0,getContext:()=>context})};
  const previous=globalThis.Image;globalThis.Image=class{set src(_) {}};
- const world=await buildWorld({mobile,documentRef:doc});globalThis.Image=previous;return world;
+ try{return await buildWorld({mobile,documentRef:doc,deferLaterChapters});}
+ finally{globalThis.Image=previous;}
 }
+test('gallery entry skips later models and revisiting a chapter reuses the same models',async()=>{
+ const w=await geometryWorld(true,true);
+ w.prepareThrough(2);
+ assert.ok(w.cards.length>0);
+ assert.equal(w.machine,undefined);
+ assert.equal(w.lab,undefined);
+ w.prepareThrough(2.7);
+ const machine=w.machine;
+ assert.ok(machine);
+ assert.equal(w.lab,undefined);
+ w.prepareThrough(5);
+ const lab=w.lab;
+ assert.ok(lab);
+ w.prepareThrough(2);
+ w.prepareThrough(5);
+ assert.equal(w.machine,machine);
+ assert.equal(w.lab,lab);
+ assert.equal(w.world.children.filter(o=>o===lab||o===machine).length,2);
+ w.dispose();
+});
 test('lab ring and cross remain visible in front of the honeycomb through the viewing motion',async()=>{
  for(const mobile of [false,true]){
   const w=await geometryWorld(mobile);

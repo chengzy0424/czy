@@ -81,24 +81,31 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
   console.error('Spatial scene shader compilation failed.',gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertexShader),gl.getShaderInfoLog(fragmentShader));
   lost=true;pause();document.body.classList.remove('webgl-ready');onFailure();
  };
- const world=await buildWorld({mobile,yieldControl,onTexture:()=>wake()});scene.add(world.world);
- let labEnvironment=createLabEnvironment(renderer),labEnvironmentLoading,sceneInitialized=false;
+ const world=await buildWorld({mobile,yieldControl,onTexture:wake,deferLaterChapters:true});scene.add(world.world);
+ let labEnvironment,labEnvironmentLoading,sceneInitialized=false;
  const applyLabEnvironment=()=>world.lab.traverse(object=>{if(object.material&&object.material.metalness>.8){object.material.envMap=labEnvironment.texture;object.material.envMapRotation.y=.85;object.material.needsUpdate=true;}});
- applyLabEnvironment();
  function ensureLabEnvironment(){
   if(!labEnvironmentLoading)labEnvironmentLoading=loadLabEnvironment(renderer).then(target=>{
-   if(disposed){target.dispose();return;}labEnvironment.dispose();labEnvironment=target;applyLabEnvironment();container.dataset.labEnvironment='hdr';if(sceneInitialized)wake();
-  }).catch(()=>{container.dataset.labEnvironment='fallback';});
+   if(disposed){target.dispose();return;}
+   labEnvironment=target;
+   applyLabEnvironment();
+   container.dataset.labEnvironment='hdr';
+   wake();
+  }).catch(()=>{
+   if(disposed)return;
+   labEnvironment=createLabEnvironment(renderer);
+   applyLabEnvironment();
+   container.dataset.labEnvironment='fallback';
+   wake();
+  });
   return labEnvironmentLoading;
  }
  // Show the procedural material immediately; a slow HDR request must never
  // hold the first scene frame hostage on a deep link.
- if(progress>=3.1)ensureLabEnvironment();
  const galleryMeshes=[],galleryFrustum=new T.Frustum(),galleryViewProjection=new T.Matrix4();
  world.gallery.traverse(object=>{if(object.geometry)galleryMeshes.push(object);});
  const water=createWater({mobile});scene.add(water);
- const plumes=createPlumes({mobile});plumes.group.position.y=SCENE_Y.confluence;scene.add(plumes.group);
- const descent=createDescent({mobile});scene.add(descent.points);
+ let plumes,descent;
  // Opaque project covers need one depth-correct render. The old refraction
  // target redrew the whole scene behind surfaces that now hide it entirely.
  const key=new T.PointLight(0xb2ebf0,62,26,2),rim=new T.PointLight(0xde329a,55,22,2),fill=new T.PointLight(0x6db5b5,18,22,2);scene.add(key,rim,fill);
@@ -161,25 +168,42 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
   world.ribbonUniforms.uTime.value=reduced?0:time;world.ribbonUniforms.uOpacity.value=progress>4?.8:smooth(clamp((progress-.2)*2))*.7;
   world.ribbons.rotation.z=reduced?0:Math.sin(time*.08)*.14;
   world.ribbons.position.y=progress>4?1.5:0;world.ribbons.scale.setScalar(progress>4?1.35:1);
-  world.ribbons.visible=progress<4;plumes.update(time,progress,reduced);
+  world.ribbons.visible=progress<4;
+  world.prepareThrough(progress);
+  if(progress>=4.7 && !plumes){
+   plumes=createPlumes({mobile});
+   plumes.group.position.y=SCENE_Y.confluence;
+   scene.add(plumes.group);
+   descent=createDescent({mobile});
+   scene.add(descent.points);
+  }
+  plumes?.update(time,progress,reduced);
   for(const jelly of world.jellyfish){jelly.group.visible=progress<4;const pulse=reduced?0:Math.sin(time*1.25+jelly.phase);jelly.group.position.copy(jelly.base);jelly.group.position.y+=pulse*.07;jelly.group.rotation.y=reduced?0:Math.sin(time*.19+jelly.phase)*.2;jelly.bell.scale.set(1+pulse*.045,1-pulse*.035,1+pulse*.045);jelly.strands.rotation.z=reduced?0:Math.sin(time*.65+jelly.phase)*.065;}
   world.intro.visible=!mobile;
   world.intro.material.opacity=smooth(clamp((progress-.25)/.45))*(1-smooth(clamp((progress-1.15)/.45)));
   world.gallery.rotation.y=0;
   const turn=galleryTurn(progress);world.galleryStructure.rotation.y=turn;uniforms.uGalleryTurn.value=turn;
   if(progress>.75)world.loadCovers();
-  world.rotor.rotation.y=(reduced?0:time*.1)+smooth(clamp(progress-3))*2.1;
-  world.machineCore.rotation.y=reduced?0:time*.16;
-  world.machine.rotation.y=.08+Math.sin(reduced?0:time*.1)*.06;uniforms.uCoreTurn.value=world.machine.rotation.y+world.machineCore.rotation.y;
+  if(world.machine){
+   world.rotor.rotation.y=(reduced?0:time*.1)+smooth(clamp(progress-3))*2.1;
+   world.machineCore.rotation.y=reduced?0:time*.16;
+   world.machine.rotation.y=.08+Math.sin(reduced?0:time*.1)*.06;
+   uniforms.uCoreTurn.value=world.machine.rotation.y+world.machineCore.rotation.y;
+  }
   water.visible=progress>=3.5&&progress<4.85&&quality>.75;
   water.material.uniforms.uTime.value=reduced?0:time;
   water.material.uniforms.uOpacity.value=(1-smooth(clamp((progress-4.55)/.3)))*.92;
-  world.lab.rotation.y=-.04+(reduced?0:Math.sin(time*.13)*.035)+(1-smooth(clamp(progress-4)))*1.15;
-  const labDive=smooth(clamp((progress-5.05)/.75));world.lab.rotation.x=labDive*.88;world.lab.rotation.z=.008-labDive*.08;
-  if(progress>3.8&&progress<6.1)world.updateLab(time,reduced);
-  if(progress>3.1)ensureLabEnvironment();
+  if(world.lab){
+   world.lab.rotation.y=-.04+(reduced?0:Math.sin(time*.13)*.035)+(1-smooth(clamp(progress-4)))*1.15;
+   const labDive=smooth(clamp((progress-5.05)/.75));
+   world.lab.rotation.x=labDive*.88;world.lab.rotation.z=.008-labDive*.08;
+   if(progress>3.8&&progress<6.1)world.updateLab(time,reduced);
+   ensureLabEnvironment();
+  }
   // Far chapters remain in world coordinates; culling only removes unseen draw calls.
-  for(const group of [world.emblem,world.machine,world.lab])group.visible=Math.abs(group.position.y-pose.look[1])<14;
+  for(const group of [world.emblem,world.machine,world.lab]){
+   if(group)group.visible=Math.abs(group.position.y-pose.look[1])<14;
+  }
   for(const [index,card] of world.cards.entries()){
    card.hover=reduced?(hovered===card?1:0):damp(card.hover,hovered===card?1:0,dt,10);
    const pose=galleryCardPose(index,progress,mobile);
@@ -214,25 +238,37 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
   if(!state.reduced)time+=dt;
   updateScene(dt);renderer.info.reset();const start=performance.now();
   const pixelRatio=renderer.getPixelRatio();
-  uniforms.uDpr.value=pixelRatio;descent.update(time,progress,state.reduced,travelEnergy,pixelRatio,quality);
+  uniforms.uDpr.value=pixelRatio;descent?.update(time,progress,state.reduced,travelEnergy,pixelRatio,quality);
   renderer.render(scene,camera);
   if(lost)return;drawMs=performance.now()-start;frames++;
   document.body.classList.add('webgl-ready');
   if(frames%180===0&&frameTimes.length>150){const sorted=[...frameTimes].sort((a,b)=>a-b);slowWindows=sorted[Math.floor(sorted.length*.9)]>29?slowWindows+1:0;if(slowWindows>=2&&quality===1){quality=.75;geo.setDrawRange(0,Math.floor(count*.72));resize();}}
   if(!state.reduced&&!raf)raf=requestAnimationFrame(draw);
  }
- function wake(){if(!raf&&!disposed&&!lost&&!state.modal&&!state.offscreen&&!document.hidden){last=0;nextFrameAt=0;raf=requestAnimationFrame(draw);}}
+ function wake(){if(sceneInitialized&&!raf&&!disposed&&!lost&&!state.modal&&!state.offscreen&&!document.hidden){last=0;nextFrameAt=0;raf=requestAnimationFrame(draw);}}
  function pause(){cancelAnimationFrame(raf);raf=0;last=0;}
  function visibility(){document.hidden?pause():wake();}
  function contextLost(e){e.preventDefault();lost=true;pause();document.body.classList.remove('webgl-ready');onFailure();}
  function contextRestored(){lost=false;document.body.classList.remove('webgl-failed');resize();}
- // Compile shaders asynchronously where KHR_parallel_shader_compile is available.
- // Geometry generation yields between sections; first paint never waits on these assets.
- camera.position.set(0,0,10.5);camera.lookAt(0,0,0);
- await yieldControl();await renderer.compileAsync(scene,camera);
+ // Three's compileAsync traverses even invisible children. Warm only objects
+ // in the entry camera, keeping the actual scene's lights and environment.
+ resize();
+ progress=state.chapter||0;
+ updateScene(0);
+ const entryView=new T.Frustum().setFromProjectionMatrix(
+  new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+ );
+ const compileList=new T.Group();
+ scene.traverseVisible(object=>{
+  if((object.isMesh||object.isPoints) && (!object.frustumCulled||entryView.intersectsObject(object))){
+   // A temporary traversal list. The objects keep their real parent and transforms.
+   compileList.children.push(object);
+  }
+ });
+ await renderer.compileAsync(compileList,camera,scene);
  window.addEventListener('pointermove',onMove,{passive:true});window.addEventListener('pointerdown',onDown,{passive:true});window.addEventListener('pointerup',onUp,{passive:true});
  document.addEventListener('pointerleave',onLeave);document.addEventListener('visibilitychange',visibility);window.addEventListener('blur',onLeave);window.addEventListener('resize',resize);
  renderer.domElement.addEventListener('webglcontextlost',contextLost);renderer.domElement.addEventListener('webglcontextrestored',contextRestored);sceneInitialized=true;resize();
- return {wake,pause,metrics:()=>({frames,points:geo.drawRange.count===Infinity?count:geo.drawRange.count,dpr:renderer.getPixelRatio(),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,lastDrawSubmissionMs:drawMs,frameTimesMs:[...frameTimes],quality,descentPoints:descent.points.visible?descent.points.geometry.drawRange.count:0,reduced:state.reduced,chapter:progress}),dispose(){disposed=true;pause();window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerdown',onDown);window.removeEventListener('pointerup',onUp);document.removeEventListener('pointerleave',onLeave);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('blur',onLeave);window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('webglcontextlost',contextLost);renderer.domElement.removeEventListener('webglcontextrestored',contextRestored);world.dispose();plumes.dispose();descent.dispose();water.geometry.dispose();water.dispose();geo.dispose();pointMaterial.dispose();env.dispose();labEnvironment.dispose();renderer.dispose();renderer.domElement.remove();}};
+ return {wake,pause,metrics:()=>({frames,points:geo.drawRange.count===Infinity?count:geo.drawRange.count,dpr:renderer.getPixelRatio(),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,lastDrawSubmissionMs:drawMs,frameTimesMs:[...frameTimes],quality,descentPoints:descent?.points.visible?descent.points.geometry.drawRange.count:0,reduced:state.reduced,chapter:progress}),dispose(){disposed=true;pause();window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerdown',onDown);window.removeEventListener('pointerup',onUp);document.removeEventListener('pointerleave',onLeave);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('blur',onLeave);window.removeEventListener('resize',resize);renderer.domElement.removeEventListener('webglcontextlost',contextLost);renderer.domElement.removeEventListener('webglcontextrestored',contextRestored);world.dispose();plumes?.dispose();descent?.dispose();water.geometry.dispose();water.dispose();geo.dispose();pointMaterial.dispose();env.dispose();labEnvironment?.dispose();renderer.dispose();renderer.domElement.remove();}};
 }
 

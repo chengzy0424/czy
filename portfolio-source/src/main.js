@@ -82,7 +82,8 @@ const mediaWarmObserver=new IntersectionObserver(entries=>{
   prepareVideoPlayer().catch(()=>{});mediaWarmObserver.disconnect();
  }
 },{rootMargin:'100% 0px'});
-for(const section of [works,$('#spatial-gallery'),$('#machine'),$('#lab')])mediaWarmObserver.observe(section);
+// Video code is only needed in the catalogue or after explicit media intent.
+mediaWarmObserver.observe(works);
 let mediaIntentTimer=0;
 for(const eventName of ['pointerover','focusin','pointerdown'])document.addEventListener(eventName,event=>{
  const target=event.target.closest('a[href="#works"],[role="tab"],[data-detail],[data-play],[data-film]');
@@ -144,7 +145,6 @@ async function loadEngine(){
   }
  }catch(error){document.body.classList.add('webgl-failed');$('#interaction-hint').textContent='静态构图 · 作品可正常浏览';console.error('Particle scene unavailable; static portfolio retained.',error);}
 }
-requestAnimationFrame(()=>{const ready=()=>{engineMayLoad=true;loadEngine();};if('requestIdleCallback' in window)requestIdleCallback(ready,{timeout:1200});else setTimeout(ready,180);});
 window.addEventListener('pagehide',event=>{if(!event.persisted)engine?.dispose();else engine?.pause();});
 window.addEventListener('pageshow',()=>engine?.wake());
 
@@ -153,12 +153,26 @@ const previewParams=new URLSearchParams(location.search),previewScene=previewPar
 const requestedCollection=previewParams.get('collection');
 if(['unity','software','films','lab'].includes(requestedCollection))selectCategory(requestedCollection);
 const reviewTargets={emblem:'home',intro:'intro',gallery:'spatial-gallery',machine:'machine',lab:'lab'};
-if(reviewTargets[previewScene])requestAnimationFrame(()=>{
- if(previewParams.get('still')==='1')setReduced(true);
- const target=$('#'+reviewTargets[previewScene]);window.scrollTo({top:target.offsetTop,behavior:'instant'});syncProgress();
-});
-else if(location.hash)requestAnimationFrame(()=>requestAnimationFrame(()=>{
- const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));
- if(target){const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h'))||88;window.scrollTo({top:Math.max(0,target.offsetTop-inset-22),behavior:'instant'});syncProgress();}
+function positionEntry(){
+ if(reviewTargets[previewScene]){
+  if(previewParams.get('still')==='1')setReduced(true);
+  const target=$('#'+reviewTargets[previewScene]);
+  window.scrollTo({top:target.offsetTop,behavior:'instant'});
+ }else if(location.hash){
+  let id;
+  try{id=decodeURIComponent(location.hash.slice(1));}catch{return;}
+  const target=document.getElementById(id);
+  if(target){
+   const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h'))||88;
+   window.scrollTo({top:Math.max(0,target.offsetTop-inset-22),behavior:'instant'});
+  }
+ }
+}
+positionEntry();
+syncProgress();
+// Give the particle preview a paint before allocating the WebGL context.
+requestAnimationFrame(()=>requestAnimationFrame(()=>{
+ engineMayLoad=true;
+ loadEngine();
 }));
 

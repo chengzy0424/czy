@@ -27,7 +27,7 @@ function cardLines(spec){
  return [words.slice(0,split).join(' '),words.slice(split).join(' ')];
 }
 
-export async function buildWorld({mobile=false,documentRef=document,onTexture=()=>{},yieldControl=()=>Promise.resolve()}={}){
+export async function buildWorld({mobile=false,documentRef=document,onTexture=()=>{},yieldControl=()=>Promise.resolve(),deferLaterChapters=false}={}){
  const world=new T.Group(),pickables=[],opaque=[],textures=[],cards=[];
  const chrome=new T.MeshPhysicalMaterial({color:0xa7b8bd,metalness:.8,roughness:.27,clearcoat:1,clearcoatRoughness:.18,iridescence:.9,iridescenceIOR:1.4,iridescenceThicknessRange:[180,520],envMapIntensity:1.5});
  const dark=new T.MeshStandardMaterial({color:0x10191c,metalness:.92,roughness:.3,envMapIntensity:1.1});
@@ -145,13 +145,40 @@ export async function buildWorld({mobile=false,documentRef=document,onTexture=()
  }
 
  await yieldControl();
- const {machine,rotor,core:machineCore}=buildMachine({mobile,materials:{chrome,dark,rose,silver,glow},opaque});world.add(machine);
- await yieldControl();
- const {lab,updateLab}=buildLab({mobile,materials:{chrome,dark,rose,silver},opaque});world.add(lab);
  const ribbonUniforms={uTime:{value:0},uOpacity:{value:0}};
  const ribbonMaterial=new T.ShaderMaterial({uniforms:ribbonUniforms,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,vertexShader:'uniform float uTime;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;p.y+=sin(uv.x*18.-uTime*.7)*.12;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',fragmentShader:'uniform float uTime,uOpacity;varying vec2 vUv;void main(){float edge=pow(sin(vUv.y*3.14159),3.);float vein=pow(max(0.,1.-abs(vUv.y-.5-sin(vUv.x*25.-uTime*.4)*.15)*5.),5.);float fade=sin(vUv.x*3.14159);float fibers=pow(.5+.5*sin(vUv.y*6.2831+sin(vUv.x*6.)*.6),3.);vec3 col=mix(vec3(.32,.008,.055),vec3(.95,.68,.61),max(vein*.9,fibers*.78));gl_FragColor=vec4(col,edge*fade*uOpacity*(.4+vein*.5+fibers*.12));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
  const ribbons=new T.Group();emblem.add(ribbons);for(let k=0;k<2;k++)ribbons.add(new T.Mesh(flowingRibbonGeometry(k*.8),ribbonMaterial));
- return {world,emblem,lens,arcs,jellyfish,streamers,flowUniforms,ribbons,ribbonUniforms,intro,gallery,galleryStructure,spine,tendrils,cardDeck,cards,machine,rotor,machineCore,lab,updateLab,pickables,opaque,textures,loadCovers(){if(!coversLoaded){coversLoaded=true;coverLoaders.forEach(load=>load());}},materials:{chrome,dark,rose},dispose(){world.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();});textures.forEach(t=>t.dispose());}};
+ const result = {
+  world,emblem,lens,arcs,jellyfish,streamers,flowUniforms,ribbons,ribbonUniforms,intro,
+  gallery,galleryStructure,spine,tendrils,cardDeck,cards,pickables,opaque,textures,
+  materials:{chrome,dark,rose},
+  prepareThrough(chapter){
+   // Begin each build before its first possible appearance, including jumps past it.
+   if(chapter>=2.5 && !result.machine){
+    const {machine,rotor,core}=buildMachine({mobile,materials:{chrome,dark,rose,silver,glow},opaque});
+    Object.assign(result,{machine,rotor,machineCore:core});
+    world.add(machine);
+   }
+   if(chapter>=3.1 && !result.lab){
+    Object.assign(result,buildLab({mobile,materials:{chrome,dark,rose,silver},opaque}));
+    world.add(result.lab);
+   }
+  },
+  loadCovers(){
+   if(coversLoaded)return;
+   coversLoaded=true;
+   coverLoaders.forEach(load=>load());
+  },
+  dispose(){
+   world.traverse(o=>{
+    o.geometry?.dispose();
+    if(o.material)for(const material of Array.isArray(o.material)?o.material:[o.material])material.dispose();
+   });
+   textures.forEach(t=>t.dispose());
+  }
+ };
+ if(!deferLaterChapters)result.prepareThrough(6);
+ return result;
 }
 
 export function particleField(count,mobile=false){

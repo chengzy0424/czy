@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 import * as math from '../src/weave-math.js';
-import {scrollToChapter} from '../src/space-path.js';
+import {scrollToChapter,galleryAdvance,CARD_SPECS} from '../src/space-path.js';
 import * as portfolio from '../src/portfolio.js';
 function setup(reduced=false){
  const {window:dom,document}=parseHTML(readFileSync(new URL('../exhibition.html',import.meta.url),'utf8'));
@@ -16,11 +16,11 @@ function setup(reduced=false){
  dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new dom.Event('close'));};
  const works=document.querySelector('#works');Object.defineProperty(works,'offsetTop',{value:1000});Object.defineProperty(works,'offsetHeight',{value:1100});
  Object.defineProperty(document.querySelector('#home'),'offsetTop',{value:0});Object.defineProperty(document.querySelector('#contact'),'offsetTop',{value:2100});
- const context={document,Element:dom.Element,console,math,portfolio:{...portfolio,prepareVideoPlayer:async()=>{}},scrollToChapter,innerHeight:900,scrollY:0,performance:{now:()=>1},location:{search:''},URLSearchParams,history:{replaceState(){}},getComputedStyle:()=>({getPropertyValue:()=>88}),requestAnimationFrame:cb=>{frames.set(++id,cb);return id;},cancelAnimationFrame:id=>frames.delete(id),setInterval(){},matchMedia:query=>{const q={matches:query.includes('reduced-motion')&&reduced,addEventListener:(_,cb)=>q.change=cb};queries.push(q);return q;}};
+ const context={document,Element:dom.Element,console,math,portfolio:{...portfolio,prepareVideoPlayer:async()=>{}},scrollToChapter,galleryAdvance,CARD_SPECS,innerHeight:900,scrollY:0,performance:{now:()=>1},location:{search:''},URLSearchParams,history:{replaceState(){}},getComputedStyle:()=>({getPropertyValue:()=>88}),requestAnimationFrame:cb=>{frames.set(++id,cb);return id;},cancelAnimationFrame:id=>frames.delete(id),setInterval(){},matchMedia:query=>{const q={matches:query.includes('reduced-motion')&&reduced,addEventListener:(_,cb)=>q.change=cb};queries.push(q);return q;}};
  // Viewport-triggered media warmup is outside these DOM interaction tests.
  context.IntersectionObserver=class{observe(){}unobserve(){}disconnect(){}};
  context.window={addEventListener:(name,cb)=>listeners[name]=cb,scrollTo:({top})=>context.scrollY=top};
- const code=readFileSync(new URL('../src/main.js',import.meta.url),'utf8').replace("import {clamp,smooth} from './weave-math.js';","const {clamp,smooth}=math;").replace("import {scrollToChapter} from './space-path.js';","").replace("import {games,films,gameDetail,gameList,filmList,startMedia,releaseMedia,prepareVideoPlayer} from './portfolio.js';","const {games,films,gameDetail,gameList,filmList,startMedia,releaseMedia,prepareVideoPlayer}=portfolio;");
+ const code=readFileSync(new URL('../src/main.js',import.meta.url),'utf8').replace("import {clamp,smooth} from './weave-math.js';","const {clamp,smooth}=math;").replace("import {scrollToChapter,galleryAdvance,CARD_SPECS} from './space-path.js';","").replace("import {games,films,gameDetail,gameList,filmList,startMedia,releaseMedia,prepareVideoPlayer} from './portfolio.js';","const {games,films,gameDetail,gameList,filmList,startMedia,releaseMedia,prepareVideoPlayer}=portfolio;");
  vm.runInNewContext(code,context,{filename:'main.js'});
  const click=selector=>document.querySelector(selector).dispatchEvent(new dom.Event('click',{bubbles:true,cancelable:true}));
  const key=(selector,key)=>{const e=new dom.Event('keydown',{bubbles:true,cancelable:true});e.key=key;document.querySelector(selector).dispatchEvent(e);};
@@ -47,6 +47,44 @@ test('details load on demand and return restores opener and scroll',()=>{
  app.click('#tab-software');app.click('[data-detail=boe]');
  assert.ok(app.document.querySelector('#detail-content').textContent.includes('Kotlin'));
  assert.equal(app.document.querySelector('#detail-content img'),null);
+});
+test('gallery buttons navigate the actual scroll path and open the selected project',()=>{
+ const app=setup(true);
+ const label=()=>app.document.querySelector('#spatial-title').textContent;
+ assert.equal(label(),CARD_SPECS[0].titleZh);
+ app.click('#board-prev');
+ assert.equal(app.context.scrollY,0);
+ app.click('#board-next');
+ assert.equal(label(),CARD_SPECS[1].titleZh);
+ assert.equal(app.context.scrollY,2200+(2000-900)/8);
+ app.click('#board-open');
+ assert.ok(app.document.querySelector('#detail-title').textContent.includes('清理者行动'));
+ app.click('.detail-return');
+ assert.equal(app.focus().id,'board-open');
+ for(let i=0;i<10;i++)app.click('#board-next');
+ assert.equal(label(),CARD_SPECS.at(-1).titleZh);
+ assert.equal(app.context.scrollY,3300);
+ assert.equal(app.document.querySelector('#board-next').getAttribute('aria-disabled'),'true');
+ app.click('#board-prev');
+ assert.equal(label(),CARD_SPECS.at(-2).titleZh);
+});
+test('the static gallery keeps its selection and links through a WebGL interruption',()=>{
+ const app=setup();
+ app.click('#board-next');
+ const y=app.context.scrollY;
+ app.context.switchGalleryMode(true);
+ assert.equal(app.context.scrollY,2200);
+ const board=app.document.querySelector('.flat-board');
+ assert.ok(board.querySelector('img').src.endsWith('/ash-960.webp'));
+ app.click('.flat-board');
+ assert.ok(app.document.querySelector('#detail-title').textContent.includes('清理者行动'));
+ app.click('.detail-return');
+ assert.equal(app.focus(),board);
+ app.click('#board-next');
+ assert.equal(app.context.scrollY,2200);
+ app.context.switchGalleryMode(false);
+ assert.ok(board.hidden);
+ assert.equal(app.context.scrollY,2200+2*(y-2200));
 });
 test('reduced motion and direct-work bypass retain usable content',()=>{
  const app=setup(true);assert.equal(app.document.querySelector('#motion-toggle').getAttribute('aria-pressed'),'true');

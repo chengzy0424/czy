@@ -13,18 +13,57 @@ routeLegacy();window.addEventListener('hashchange',routeLegacy);
 const dialog=document.querySelector('#video-dialog');
 const slot=document.querySelector('#player-slot');
 const title=document.querySelector('#video-dialog-title');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let opener=null, savedScroll=0, warmTimer=0;
+
+// The initial image is a render of this same scene. It stays available when
+// WebGL is off, the user prefers a still page or the network is constrained.
+const portal=document.querySelector('.exhibition-invite');
+let portalVisible=false,portalRequested=false;
+async function startPortal(){
+  if(!portalVisible||portalRequested||reduce.matches||dialog.open||document.hidden)return;
+  portalRequested=true;
+  entryObserver.disconnect();
+  dialog.removeEventListener('close',startPortal);
+  document.removeEventListener('visibilitychange',startPortal);
+  reduce.removeEventListener('change',startPortal);
+  try{
+    const {mountPortal}=await import('./portal.js');
+    mountPortal(portal);
+  }catch{
+    portal.classList.remove('portal-ready');
+  }
+}
+let entryObserver;
+if(!navigator.connection?.saveData && window.WebGL2RenderingContext &&
+   'IntersectionObserver' in window && 'ResizeObserver' in window){
+  entryObserver=new IntersectionObserver(([entry])=>{
+    portalVisible=entry.isIntersecting;
+    if(portalVisible)requestAnimationFrame(startPortal);
+  });
+  entryObserver.observe(portal);
+  reduce.addEventListener('change',startPortal);
+  dialog.addEventListener('close',startPortal);
+  document.addEventListener('visibilitychange',startPortal);
+}
 
 function setPreview(id,focus=false){
   const tabs=[...document.querySelectorAll('[data-preview]')];
   for(const tab of tabs){
     const selected=tab.dataset.preview===id;
     tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
-    document.getElementById(tab.getAttribute('aria-controls')).hidden=!selected;
+    const panel=document.getElementById(tab.getAttribute('aria-controls'));
+    panel.hidden=!selected;
     if(selected&&focus)tab.focus();
   }
 }
 const previewTabs=[...document.querySelectorAll('[data-preview]')];
+document.querySelector('.preview-tabs').hidden=false;
+setPreview(location.hash==='#echo-project'?'echo':'ash');
+window.addEventListener('hashchange',()=>{
+  const match=location.hash.match(/^#(ash|echo)-project$/);
+  if(match)setPreview(match[1]);
+});
 previewTabs.forEach((tab,i)=>{
   tab.addEventListener('click',()=>setPreview(tab.dataset.preview));
   tab.addEventListener('keydown',event=>{
@@ -86,10 +125,9 @@ openHashCase();window.addEventListener('hashchange',openHashCase);
 
 // All reading content is present before JavaScript. Enhance entrances only when
 // motion is welcome; keep the final state if a browser lacks the observer API.
-const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 if(!reduce.matches&&'IntersectionObserver' in window){
   const observer=new IntersectionObserver(entries=>{
-    for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add(entry.target.matches('img')?'enter-image':'enter');observer.unobserve(entry.target);}
+    for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add('enter');observer.unobserve(entry.target);}
   },{threshold:.08});
-  document.querySelectorAll('main section h2,.featured-project,.case-study,.archive-grid article,.internship,.film-pair a').forEach(element=>observer.observe(element));
+  document.querySelectorAll('main section h2,.case-study,.archive-grid article,.internship,.film-pair a').forEach(element=>observer.observe(element));
 }

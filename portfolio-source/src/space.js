@@ -60,9 +60,13 @@ export function galleryIntersectsView(camera,meshes,frustum=new T.Frustum(),view
  return false;
 }
 
-export async function createSpace({container,state,onFailure=()=>{},onSelect=()=>{}}){
+export async function createSpace({container,state,onFailure=()=>{},onRestore=()=>{},onSelect=()=>{}}){
  const yieldControl=()=>globalThis.scheduler?.yield?globalThis.scheduler.yield():new Promise(resolve=>setTimeout(resolve,0));
- const mobile=matchMedia('(max-width:760px)').matches,coarse=matchMedia('(pointer:coarse)').matches;
+ const coarse=matchMedia('(pointer:coarse)').matches;
+ const smallScreen=matchMedia('(max-width:760px)');
+ const landscape=matchMedia('(min-width:540px) and (max-height:585px) and (orientation:landscape)');
+ const compact=coarse||smallScreen.matches;
+ let mobile=smallScreen.matches&&!landscape.matches;
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
  renderer.info.autoReset=false;
  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;
@@ -81,7 +85,7 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
   console.error('Spatial scene shader compilation failed.',gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertexShader),gl.getShaderInfoLog(fragmentShader));
   lost=true;pause();document.body.classList.remove('webgl-ready');onFailure();
  };
- const world=await buildWorld({mobile,yieldControl,onTexture:wake,deferLaterChapters:true});scene.add(world.world);
+ const world=await buildWorld({mobile:compact,yieldControl,onTexture:wake,deferLaterChapters:true});scene.add(world.world);
  let labEnvironment,labEnvironmentLoading,sceneInitialized=false;
  const applyLabEnvironment=()=>world.lab.traverse(object=>{if(object.material&&object.material.metalness>.8){object.material.envMap=labEnvironment.texture;object.material.envMapRotation.y=.85;object.material.needsUpdate=true;}});
  function ensureLabEnvironment(){
@@ -104,7 +108,7 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
  // hold the first scene frame hostage on a deep link.
  const galleryMeshes=[],galleryFrustum=new T.Frustum(),galleryViewProjection=new T.Matrix4();
  world.gallery.traverse(object=>{if(object.geometry)galleryMeshes.push(object);});
- const water=createWater({mobile});scene.add(water);
+ const water=createWater({mobile:compact});scene.add(water);
  let plumes,descent;
  // Opaque project covers need one depth-correct render. The old refraction
  // target redrew the whole scene behind surfaces that now hide it entirely.
@@ -112,7 +116,7 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
  const labAir=new T.Color(0x0c1718),baseAir=new T.Color(0x04090c),air=new T.Color();
  const lightColors={key:new T.Color(0xb2ebf0),rim:new T.Color(0xde329a),fill:new T.Color(0x6db5b5),machineKey:new T.Color(0xbdb9b7),machineRim:new T.Color(0xd8224a),labKey:new T.Color(0xd2caba),labRim:new T.Color(0x6b817d),labFill:new T.Color(0x88917e)};
  const redLight=new T.PointLight(0xe61458,29,7,2);redLight.position.set(.4,SCENE_Y.machine+1,1);scene.add(redLight);
- const count=mobile?11000:44000,points=particleField(count,mobile),geo=new T.BufferGeometry();
+ const count=compact?11000:44000,points=particleField(count,mobile),geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.BufferAttribute(points.position,3));geo.setAttribute('aTint',new T.BufferAttribute(points.color,3));geo.setAttribute('aMeta',new T.BufferAttribute(points.meta,3));
  const uniforms={uTime:{value:0},uDpr:{value:1},uForce:{value:0},uChapter:{value:0},uMobile:{value:mobile?1:0},uPassage:{value:0},uGalleryTurn:{value:0},uCoreTurn:{value:0},uAfterShift:{value:GALLERY_DESCENT},uGuideStart:{value:new T.Vector3()},uGuideEnd:{value:new T.Vector3()},uPointer:{value:new T.Vector3(100,100,0)},uTrail:{value:new T.Vector3(100,100,0)}};
  const guideAnchors=[[2,-.4,0],[1.6,-3.5,0],[-2,SCENE_Y.gallery+1.4,3],[2.7,SCENE_Y.gallery-GALLERY_DESCENT-.7,2],[.8,SCENE_Y.machine,1],[-.4,SCENE_Y.lab,1],[0,SCENE_Y.confluence,0]];
@@ -136,7 +140,30 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
   ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects([...world.pickables,...world.opaque].filter(o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;}),false)[0];
   if(hit?.object.userData.detail)hovered=world.cards.find(c=>c.spec.id===hit.object.userData.detail);
  }
- function resize(){const dpr=scenePixelRatio(innerWidth,innerHeight,devicePixelRatio||1,mobile,quality);renderer.setPixelRatio(dpr);renderer.setSize(innerWidth,innerHeight);uniforms.uDpr.value=dpr;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();wake();}
+ function resize(){
+  // A phone can rotate while the gallery is open. Change the composition,
+  // keeping the loaded meshes, textures and original device quality budget.
+  const narrow=smallScreen.matches&&!landscape.matches;
+  if(mobile!==narrow){
+   mobile=narrow;
+   uniforms.uMobile.value=mobile?1:0;
+   for(let i=0;i<points.position.length;i+=3){
+    const region=points.meta[i+1];
+    if(region===0||region===3)points.position[i]+=mobile?-1.6:1.6;
+   }
+   geo.attributes.position.needsUpdate=true;
+   geo.computeBoundingSphere();
+  }
+  for(const card of world.cards)card.group.scale.setScalar(mobile?1.05:1.22);
+  const dpr=scenePixelRatio(innerWidth,innerHeight,devicePixelRatio||1,compact,quality);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(innerWidth,innerHeight);
+  uniforms.uDpr.value=dpr;
+  camera.fov=mobile?43:40;
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  wake();
+ }
  function updateScene(dt){
   const reduced=state.reduced;
   const previous=progress;
@@ -157,9 +184,14 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
   rim.color.copy(lightColors.rim).lerp(lightColors.machineRim,machineLight).lerp(lightColors.labRim,labLight);
   fill.color.copy(lightColors.fill).lerp(lightColors.labFill,labLight);
   world.emblem.position.set(progress>4?0:mobile?.4:2,progress>4?SCENE_Y.confluence:0,0);
-  world.lens.rotation.y=-.3+(reduced?0:Math.sin(time*.21)*.13)+smooth(clamp(progress))*.45;
-  world.lens.rotation.z=-.08+(reduced?0:Math.sin(time*.17)*.025);
-  world.lens.scale.setScalar(progress>4?.85:1);world.lens.position.y=progress>4?-1:0;
+  const introZoom=smooth(clamp(progress));
+  const lensTime=reduced ? 0 : time;
+  world.lensTime.value=lensTime;
+  world.lens.rotation.set(.13+viewPointer.y*.13,-.47+introZoom*.35+Math.sin(lensTime*.21)*.1+viewPointer.x*.2,-.04);
+  world.glass.rotation.z=-.39+lensTime*.07+introZoom*.56;
+  world.mark.rotation.y=.22-introZoom*.14;
+  world.lens.scale.setScalar(progress>4 ? .85 : 1.18-introZoom*.24);
+  world.lens.position.y=progress>4 ? -1 : 0;
   world.arcs.rotation.y=reduced?0:Math.sin(time*.14)*.08;
   const unfold=smooth(clamp(progress))*Math.PI*.32;
   world.arcs.rotation.z=-unfold*.32;world.arcs.scale.x=1+smooth(clamp(progress))*.65;
@@ -171,16 +203,14 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
   world.ribbons.visible=progress<4;
   world.prepareThrough(progress);
   if(progress>=4.7 && !plumes){
-   plumes=createPlumes({mobile});
+   plumes=createPlumes({mobile:compact});
    plumes.group.position.y=SCENE_Y.confluence;
    scene.add(plumes.group);
-   descent=createDescent({mobile});
+   descent=createDescent({mobile:compact});
    scene.add(descent.points);
   }
   plumes?.update(time,progress,reduced);
   for(const jelly of world.jellyfish){jelly.group.visible=progress<4;const pulse=reduced?0:Math.sin(time*1.25+jelly.phase);jelly.group.position.copy(jelly.base);jelly.group.position.y+=pulse*.07;jelly.group.rotation.y=reduced?0:Math.sin(time*.19+jelly.phase)*.2;jelly.bell.scale.set(1+pulse*.045,1-pulse*.035,1+pulse*.045);jelly.strands.rotation.z=reduced?0:Math.sin(time*.65+jelly.phase)*.065;}
-  world.intro.visible=!mobile;
-  world.intro.material.opacity=smooth(clamp((progress-.25)/.45))*(1-smooth(clamp((progress-1.15)/.45)));
   world.gallery.rotation.y=0;
   const turn=galleryTurn(progress);world.galleryStructure.rotation.y=turn;uniforms.uGalleryTurn.value=turn;
   if(progress>.75)world.loadCovers();
@@ -215,7 +245,7 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
    card.group.rotation.x-=exit*.75;card.group.rotation.y-=card.hover*.025;
    // De-emphasize distant work with brightness, never transparency: the face
    // must keep its depth coverage throughout forward and reverse scrolling.
-   card.face.material.color.setScalar(.72+pose.focus*.28);
+   card.face.material.color.setScalar(.42+pose.focus*.58);
    card.edge.material.emissive.set(0xa6e4d4);card.edge.material.emissiveIntensity=card.hover*.35+passage*.13;
   }
   scene.updateMatrixWorld(true);
@@ -249,7 +279,7 @@ export async function createSpace({container,state,onFailure=()=>{},onSelect=()=
  function pause(){cancelAnimationFrame(raf);raf=0;last=0;}
  function visibility(){document.hidden?pause():wake();}
  function contextLost(e){e.preventDefault();lost=true;pause();document.body.classList.remove('webgl-ready');onFailure();}
- function contextRestored(){lost=false;document.body.classList.remove('webgl-failed');resize();}
+ function contextRestored(){lost=false;onRestore();resize();}
  // Three's compileAsync traverses even invisible children. Warm only objects
  // in the entry camera, keeping the actual scene's lights and environment.
  resize();

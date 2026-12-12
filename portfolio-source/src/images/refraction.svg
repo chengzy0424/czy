@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" fill="none">
+  <defs>
+    <linearGradient id="spectrum" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#62a2bf" stop-opacity="0"/>
+      <stop offset=".18" stop-color="#659fc9" stop-opacity=".28"/>
+      <stop offset=".31" stop-color="#86ebea" stop-opacity=".86"/>
+      <stop offset=".45" stop-color="#92b3f6" stop-opacity="0"/>
+      <stop offset=".57" stop-color="#946292" stop-opacity="0"/>
+      <stop offset=".69" stop-color="#fd98b3" stop-opacity=".78"/>
+      <stop offset=".83" stop-color="#9379c3" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#d66b8c" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="flare" x1="242" y1="510" x2="384" y2="510" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#96dcff" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#d1fafa" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#96dcff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#c2fff7" stop-opacity=".52"/>
+      <stop offset=".09" stop-color="#82dbea" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#72b8dc" stop-opacity="0"/>
+    </radialGradient>
+    <path id="strand" d="M0 562C186 577 287 498 402 450S622 411 777 272C909 153 985 82 1200 77"/>
+  </defs>
+  <g stroke="url(#spectrum)">
+    <use href="#strand" stroke-width=".85" opacity=".54"/>
+    <path d="M0 625C246 578 259 441 463 433S841 182 916 132Q1048 39 1200 35" stroke-width=".7" opacity=".29"/>
+    <path d="M0 458C246 594 303 511 455 415S782 334 856 214S1095 59 1200 70" stroke-width=".6" opacity=".36"/>
+    <path d="M0 562C170 562 297 512 414 453S610 420 781 275C926 153 956 80 1200 77" stroke-width="3.5" opacity=".084"/>
+    <path d="M0 542C186 582 285 508 402 448S618 411 778 271C913 153 984 85 1200 77" stroke-width="12" opacity=".038"/>
+    <path d="M0 698C201 587 280 473 410 444S690 342 781 302Q1017 195 1200 20" opacity=".35" stroke-dasharray="1 7 1 12 1.6 28 1 16 1.1 36"/>
+    <use href="#strand" stroke-width="2" stroke-dasharray=".8 13 1.3 32 1.6 18 1.3 67" stroke-linecap="round" opacity=".68"/>
+    <path d="M0 544Q245 611 417 426C540 294 768 404 862 206T1200 83" stroke-width="1.5" stroke-dasharray="1 25 1 51 1.3 43 1 32 1 16" opacity=".7"/>
+  </g>
+  <ellipse cx="313" cy="491" rx="55" ry="20" transform="rotate(-25 313 491)" fill="url(#light)"/>
+  <path d="M242 491H384" transform="rotate(-25 313 491)" stroke="url(#flare)" stroke-width="1"/>
+  <circle cx="313" cy="491" r="1.6" fill="#dcfaff"/>
+</svg>

@@ -1,5 +1,5 @@
 import {clamp,smooth} from './weave-math.js';
-import {scrollToChapter} from './space-path.js';
+import {scrollToChapter,galleryAdvance,CARD_SPECS} from './space-path.js';
 import {games,films,gameDetail,gameList,filmList,startMedia,releaseMedia,prepareVideoPlayer} from './portfolio.js';
 const $=selector=>document.querySelector(selector);
 const reducedQuery=matchMedia('(prefers-reduced-motion:reduce)');
@@ -7,13 +7,54 @@ const state={progress:0,chapter:0,category:'unity',reduced:reducedQuery.matches,
 const tabs=[...document.querySelectorAll('[role=tab]')], panels=[...document.querySelectorAll('[role=tabpanel]')];
 const motionButton=$('#motion-toggle'),dialog=$('#project-dialog'),works=$('#works');
 const journeyLinks=[...document.querySelectorAll('[data-journey]')];
+const gallery=$('#spatial-gallery');
+const previousBoard=$('#board-prev'),nextBoard=$('#board-next'),openBoard=$('#board-open');
+const flatBoard=$('.flat-board');
+const lastBoard=CARD_SPECS.length-1;
+let boardIndex=-1;
 let engine,scrollFrame=0,lastOpener,savedScroll=0,animations=[],exploreAnimation=0;
 let initRequested=false,engineMayLoad=false;
+
+function reflectBoard(index=flatBoard.hidden?Math.round(galleryAdvance(state.chapter)):boardIndex){
+ if(index===boardIndex && flatBoard.hidden)return;
+ boardIndex=index;
+ const card=CARD_SPECS[index];
+ if(!flatBoard.hidden){
+  const image=flatBoard.querySelector('img');
+  image.hidden=!card.image;
+  if(card.image)image.src=card.image;
+  flatBoard.querySelector('span').textContent=card.image?'':card.title;
+  flatBoard.setAttribute('aria-label','打开'+card.titleZh+'详情');
+ }
+ $('#spatial-title').textContent=card.titleZh;
+ $('#board-description').textContent=card.note;
+ $('#board-count').textContent=String(index+1).padStart(2,'0')+' / '+String(CARD_SPECS.length).padStart(2,'0');
+ previousBoard.setAttribute('aria-disabled',String(index===0));
+ nextBoard.setAttribute('aria-disabled',String(index===lastBoard));
+ openBoard.setAttribute('aria-label','查看'+card.titleZh+'详情');
+}
+function stepBoard(direction){
+ const index=boardIndex+direction;
+ if(index<0||index>lastBoard)return;
+ cancelExplore();
+ if(!flatBoard.hidden){reflectBoard(index);return;}
+ // Use the same scroll coordinate as the spiral so wheel, buttons and
+ // touch always return to the same reading positions.
+ const top=gallery.offsetTop+(gallery.offsetHeight-innerHeight)*index/lastBoard;
+ window.scrollTo({top,behavior:'instant'});
+ syncProgress();
+}
+previousBoard.addEventListener('click',()=>stepBoard(-1));
+nextBoard.addEventListener('click',()=>stepBoard(1));
+openBoard.addEventListener('click',()=>openDetail(CARD_SPECS[boardIndex].id,openBoard));
+flatBoard.addEventListener('click',()=>openDetail(CARD_SPECS[boardIndex].id,flatBoard));
+$('.gallery-controls').hidden=false;
+
 function syncProgress(){
  scrollFrame=0;
- const gallery=$('#spatial-gallery');
  const anchors=[0,$('#intro').offsetTop,gallery.offsetTop,gallery.offsetTop+Math.max(1,gallery.offsetHeight-innerHeight),$('#machine').offsetTop,$('#lab').offsetTop,$('#confluence').offsetTop];
  state.chapter=scrollToChapter(scrollY,anchors);state.progress=state.chapter/6;
+ if(flatBoard.hidden)reflectBoard();
  state.offscreen=scrollY>works.offsetTop-innerHeight*.45;
  document.documentElement.style.setProperty('--journey-progress',state.progress);
  document.body.classList.toggle('after-journey',state.offscreen);
@@ -24,7 +65,17 @@ function syncProgress(){
 }
 function onScroll(){if(!scrollFrame)scrollFrame=requestAnimationFrame(syncProgress);}
 window.addEventListener('scroll',onScroll,{passive:true});
-window.addEventListener('resize',onScroll,{passive:true});
+let viewportWidth=window.innerWidth;
+window.addEventListener('resize',()=>{
+ const widthChanged=window.innerWidth!==viewportWidth;
+ viewportWidth=window.innerWidth;
+ if(widthChanged && flatBoard.hidden && !state.modal && state.chapter>=2 && state.chapter<=3){
+  // Preserve progress when a rotation changes the scroll length of the helix.
+  const top=gallery.offsetTop+(state.chapter-2)*(gallery.offsetHeight-innerHeight);
+  window.scrollTo({top,behavior:'instant'});
+ }
+ onScroll();
+},{passive:true});
 function reflectMotion(){
  document.body.classList.toggle('reduced-motion',state.reduced);
  motionButton.setAttribute('aria-pressed',String(state.reduced));
@@ -125,7 +176,7 @@ document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('c
  const target=$(link.getAttribute('href'));if(!target)return;
  event.preventDefault();cancelExplore();
  const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h'))||88;
- const top=target.id==='home'?0:link.hasAttribute('data-journey')?target.offsetTop:target.offsetTop-inset-22;
+ const top=target.id==='home'?0:target.classList.contains('space-stage')?target.offsetTop:target.offsetTop-inset-22;
  const direct=!link.hasAttribute('data-explore')||state.reduced;
  history.replaceState(null,'','#'+target.id);
  if(direct){window.scrollTo({top,behavior:'instant'});syncProgress();return;}
@@ -133,17 +184,34 @@ document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('c
  function step(now){const p=clamp((now-start)/duration),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;window.scrollTo({top:from+(top-from)*e,behavior:'instant'});if(p<1)exploreAnimation=requestAnimationFrame(step);else exploreAnimation=0;}
  exploreAnimation=requestAnimationFrame(step);
 }));
+// Switching to a compact HTML gallery changes the page height. Keep the
+// current chapter in view and keep all nine projects available without WebGL.
+function switchGalleryMode(fallback){
+ const atGallery=state.chapter>=1.8 && state.chapter<3.5;
+ const index=boardIndex;
+ flatBoard.hidden=!fallback;
+ document.body.classList.toggle('webgl-failed',fallback);
+ if(fallback){
+  reflectBoard(index);
+  $('#interaction-hint').textContent='静态构图 · 作品可正常浏览';
+  if(atGallery)window.scrollTo({top:gallery.offsetTop,behavior:'instant'});
+ }else{
+  reflectMotion();
+  if(atGallery)stepBoard(0);
+ }
+ syncProgress();
+}
 async function loadEngine(){
  if(initRequested||state.offscreen||state.modal)return;initRequested=true;
  try{
   const {createSpace}=await import('./space.js');
   if(state.offscreen||state.modal){initRequested=false;return;}
-  engine=await createSpace({container:$('#visual'),state,onFailure:()=>{document.body.classList.add('webgl-failed');syncProgress();},onSelect:id=>openDetail(id,document.querySelector('[data-detail="'+id+'"]'))});
+  engine=await createSpace({container:$('#visual'),state,onFailure:()=>switchGalleryMode(true),onRestore:()=>switchGalleryMode(false),onSelect:id=>openDetail(id,openBoard)});
   if(new URLSearchParams(location.search).has('inspect')){
    const output=document.createElement('output');output.id='prototype-metrics';output.style.cssText='position:fixed;bottom:8px;left:8px;z-index:70;max-width:90vw;background:#102522;color:#e8f0eb;font:11px monospace;padding:8px;pointer-events:none';
    document.body.append(output);setInterval(()=>{const m=engine.metrics(),s=m.frameTimesMs.sort((a,b)=>a-b);output.textContent=JSON.stringify({...m,frameTimesMs:undefined,frameP50:s.length?s[Math.floor(s.length*.5)].toFixed(1):null,frameP95:s.length?s[Math.floor(s.length*.95)].toFixed(1):null});},1000);
   }
- }catch(error){document.body.classList.add('webgl-failed');$('#interaction-hint').textContent='静态构图 · 作品可正常浏览';console.error('Particle scene unavailable; static portfolio retained.',error);}
+ }catch(error){switchGalleryMode(true);console.warn('Particle scene unavailable. Using the static gallery.',error);}
 }
 window.addEventListener('pagehide',event=>{if(!event.persisted)engine?.dispose();else engine?.pause();});
 window.addEventListener('pageshow',()=>engine?.wake());
@@ -164,7 +232,8 @@ function positionEntry(){
   const target=document.getElementById(id);
   if(target){
    const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h'))||88;
-   window.scrollTo({top:Math.max(0,target.offsetTop-inset-22),behavior:'instant'});
+   const top=target.classList.contains('space-stage')?target.offsetTop:target.offsetTop-inset-22;
+   window.scrollTo({top:Math.max(0,top),behavior:'instant'});
   }
  }
 }

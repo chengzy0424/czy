@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createSignature} from './signature.js';
 import {CARD_SPECS,SCENE_Y} from './space-path.js';
 import {buildMachine,machineParticle} from './space-machine.js';
 import {buildLab} from './space-lab.js';
@@ -18,13 +19,77 @@ function mesh(geometry,material,parent,position=[0,0,0]){const m=new T.Mesh(geom
 function torus(parent,r,t,mat,pos=[0,0,0],horizontal=false){const m=mesh(new T.TorusGeometry(r,t,6,64),mat,parent,pos);if(horizontal)m.rotation.x=Math.PI/2;return m;}
 function roundedShape(w,h,r){const s=new T.Shape(),x=-w/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s;}
 function setUV(geo,w,h){const p=geo.attributes.position,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i)/w+.5;uv[i*2+1]=p.getY(i)/h+.5;}geo.setAttribute('uv',new T.BufferAttribute(uv,2));return geo;}
-function cardLines(spec){
- if(Array.isArray(spec.lines)&&spec.lines.length)return spec.lines;
- const title=spec.title||spec.id,words=title.split(/\s+/);
- if(title.length<=13||words.length<2)return [title];
- let split=1,balance=Infinity;
- for(let i=1;i<words.length;i++){const difference=Math.abs(words.slice(0,i).join(' ').length-words.slice(i).join(' ').length);if(difference<balance){balance=difference;split=i;}}
- return [words.slice(0,split).join(' '),words.slice(split).join(' ')];
+// Abstract linework for the internship. No private product imagery or mock UI.
+function drawSignal(ctx) {
+  const spectrum = ctx.createLinearGradient(50, 0, 1250, 360);
+  for (const [offset, tint] of [[0,'#193d51'],[.24,'#8be5e6'],[.43,'#4969a5'],
+    [.57,'#f2b1d9'],[.76,'#a1fff6'],[.9,'#619bcf'],[1,'#4e6f90']]) {
+    spectrum.addColorStop(offset, tint);
+  }
+  ctx.save();
+  ctx.strokeStyle = spectrum;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i <= 72; i++) {
+    const t = i / 72;
+    const phase = Math.sin(t * Math.PI);
+    ctx.globalAlpha = .11 + .64 * Math.pow(1 - phase, 3);
+    ctx.lineWidth = i % 12 ? 1.25 : 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 137 + 345 * t);
+    ctx.bezierCurveTo(227, 480 - 285*t, 431, 5 + t*558, 678, 252 + 134*phase);
+    ctx.bezierCurveTo(872, 455 - 360*t, 1115 - 327*t, -372 + 1190*t, 1280, 290 + 197*phase);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Keep the entire 16:9 source frame. The lower strip is separate from
+// the image so a painted title or film subtitle is never cropped away.
+function paintBoard(ctx, spec, cover) {
+  ctx.fillStyle = '#09121a';
+  ctx.fillRect(0, 0, 1280, 840);
+  if (cover) {
+    ctx.drawImage(cover, 0, 0, 1280, 720);
+  } else {
+    const field = ctx.createLinearGradient(0, 0, 1280, 720);
+    field.addColorStop(0, '#193441');
+    field.addColorStop(1, '#0e1825');
+    ctx.fillStyle = field;
+    ctx.fillRect(0, 0, 1280, 720);
+    if (spec.id === 'boe') drawSignal(ctx);
+  }
+  const hasTitle = cover && spec.printedTitle;
+  const shade = ctx.createLinearGradient(0, 0, 0, 720);
+  shade.addColorStop(0, 'rgba(3,9,15,.04)');
+  shade.addColorStop(.4, 'rgba(3,9,15,.03)');
+  shade.addColorStop(1, hasTitle ? 'rgba(3,9,15,.35)' : 'rgba(3,9,15,.86)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, 1280, 720);
+  if (!hasTitle) {
+    const lines = spec.title.length > 20 ? spec.lines : [spec.title];
+    ctx.font = '300 94px "Segoe UI Light", "Helvetica Neue", Arial, sans-serif';
+    ctx.fillStyle = '#f4f8fa';
+    for (const [i,line] of lines.entries()) {
+      ctx.fillText(line, 60, 652 - (lines.length - 1 - i)*96, 1150);
+    }
+  }
+  ctx.fillStyle = '#b7cdd5';
+  ctx.font = '500 32px "Segoe UI", Arial, sans-serif';
+  ctx.fillText(spec.subtitle, 63, 792, 700);
+  ctx.fillStyle = '#e8eff1';
+  ctx.textAlign = 'right';
+  ctx.font = '400 34px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.fillText(spec.titleZh, 1150, 791, 550);
+  ctx.textAlign = 'left';
+  ctx.beginPath();
+  ctx.moveTo(1182, 793);
+  ctx.lineTo(1210, 765);
+  ctx.moveTo(1184, 765);
+  ctx.lineTo(1210, 765);
+  ctx.lineTo(1210, 791);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#a4e5ec';
+  ctx.stroke();
 }
 
 export async function buildWorld({mobile=false,documentRef=document,onTexture=()=>{},yieldControl=()=>Promise.resolve(),deferLaterChapters=false}={}){
@@ -34,30 +99,21 @@ export async function buildWorld({mobile=false,documentRef=document,onTexture=()
  const rose=new T.MeshPhysicalMaterial({color:0x531227,metalness:.9,roughness:.24,clearcoat:1,envMapIntensity:1.6});
  const silver=new T.MeshStandardMaterial({color:0xb3c5c3,metalness:.96,roughness:.24});
  const glow=new T.MeshBasicMaterial({color:0x842447,toneMapped:true});
- const glass=new T.MeshPhysicalMaterial({color:0x9eadaa,metalness:.61,roughness:.16,transmission:0,thickness:.3,ior:1.46,clearcoat:1,clearcoatRoughness:.1,iridescence:.85,iridescenceIOR:1.35,iridescenceThicknessRange:[180,460],envMapIntensity:1.65});
  const emblem=new T.Group();emblem.position.set(2,0,0);world.add(emblem);
- const lens=new T.Group();emblem.add(lens);
- // A rounded rectangular section gives the ring a broad reflective face and a fine bevel.
- // Reuse the existing vertex budget; the sheen does not require another transmission pass.
- const ringGeo=new T.TorusGeometry(1.12,.108,20,128),ringPosition=ringGeo.attributes.position;
- for(let i=0;i<ringPosition.count;i++){
-  const u=i%129/128*Math.PI*2,v=Math.floor(i/129)/20*Math.PI*2;
-  const radial=1.12+.118*Math.sign(Math.cos(v))*Math.abs(Math.cos(v))**.43;
-  ringPosition.setXYZ(i,Math.cos(u)*radial,Math.sin(u)*radial,.158*Math.sign(Math.sin(v))*Math.abs(Math.sin(v))**.43);
- }
- ringGeo.computeVertexNormals();
- const rim=mesh(ringGeo,glass,lens);opaque.push(rim);
- torus(lens,1.225,.007,silver,[0,0,.125]);torus(lens,1.018,.006,rose,[0,0,.125]);
- // Original ZY monogram, not the reference studio's trademark.
- // Z follows one rounded, folding stroke. Varying depth reveals a continuous chrome surface.
- const zCurve=new T.CatmullRomCurve3([[-.49,.4,.03],[.04,.43,.12],[.47,.37,.04],[.25,.12,-.05],[-.3,-.28,.07],[-.43,-.4,.17],[.02,-.45,.2],[.49,-.36,.05]].map(p=>new T.Vector3(...p)),false,'centripetal');
- const zGeo=new T.TubeGeometry(zCurve,96,.079,12,false);zGeo.scale(1,1,1.45);const zMark=mesh(zGeo,chrome,lens);opaque.push(zMark);
- lens.add(tube([[-.36,.68,-.08],[0,.28,.06],[.38,.67,-.08]],.03,silver,30));
- lens.rotation.y=-.3;lens.rotation.z=-.08;
+ const lens=new T.Group();
+ const lensTime={value:0};
+ const {glass,mark}=createSignature(mobile?128:144, mobile?32:36, lensTime, {value:0});
+ lens.add(glass,mark);
+ emblem.add(lens);
+ opaque.push(glass,...mark.children);
  const arcs=new T.Group();emblem.add(arcs);
  for(let k=0;k<2;k++){
-  const pts=[];for(let i=0;i<=80;i++){const t=i/80;pts.push([(k?1:-1)*Math.sin(t*Math.PI*1.37)*1.13,-.48-t*4.4,Math.cos(t*Math.PI*2+k)*.4]);}
-  arcs.add(tube(pts,.014,k?rose:chrome,160));
+  const pts=[];
+  for(let i=0;i<=80;i++){
+   const t=i/80;
+   pts.push([(k?1:-1)*Math.sin(t*Math.PI*1.37)*1.13,-.97-t*4.1,Math.cos(t*Math.PI*2+k)*.37-.7*(1-t)**3]);
+  }
+  arcs.add(tube(pts,.011,k?rose:chrome,160));
  }
  const jellyfish=[];
  for(let j=0;j<2;j++){
@@ -79,9 +135,6 @@ export async function buildWorld({mobile=false,documentRef=document,onTexture=()
   const canvas=documentRef.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');draw(ctx,canvas);
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);return {canvas,ctx,texture};
  }
- const introTexture=canvasTexture(1536,1024,c=>{c.clearRect(0,0,1536,1024);c.fillStyle='#e2e9e5';c.font='300 188px "Consolas", "Courier New", monospace';['CODE','PLAY','CREATE'].forEach((s,i)=>c.fillText(s,26,235+i*216));});
- const intro=mesh(new T.PlaneGeometry(5.8,3.87),new T.MeshBasicMaterial({map:introTexture.texture,transparent:true,depthWrite:false,opacity:0}),world,[-.8,.5,-3]);
-
  const gallery=new T.Group();gallery.position.y=SCENE_Y.gallery;world.add(gallery);
  const galleryStructure=new T.Group();galleryStructure.name='fixed-long-gallery-structure';gallery.add(galleryStructure);
  const spineBottom=GALLERY_SPINE_BOUNDS.bottom,spineSpan=GALLERY_SPINE_BOUNDS.top-spineBottom;
@@ -119,23 +172,7 @@ export async function buildWorld({mobile=false,documentRef=document,onTexture=()
   const edgeMaterial=chrome.clone();edgeMaterial.roughness=.34;edgeMaterial.metalness=.68;edgeMaterial.envMapIntensity=.85;
   const edge=mesh(extruded(frameShape,.032,.005,8),edgeMaterial,group,[0,0,-.05]);
   let cover;
-  const draw=c=>{
-   // The rounded geometry supplies the silhouette. Keep the image fully opaque
-   // so background geometry and transparent particles cannot show through text.
-   c.fillStyle='#102025';c.fillRect(0,0,1280,840);
-   if(cover){const scale=Math.max(1280/cover.width,840/cover.height);c.globalAlpha=.85;c.drawImage(cover,(1280-cover.width*scale)/2,(840-cover.height*scale)/2,cover.width*scale,cover.height*scale);c.globalAlpha=1;}
-   // Non-public HMI and planned work use honest typographic covers, never fabricated UI.
-   if(!spec.image){c.strokeStyle=spec.id==='boe'?'#447b79':'#6a587b';c.lineWidth=1;for(let i=0;i<7;i++){c.beginPath();c.ellipse(940,410,110+i*45,160+i*27,-.3,0,Math.PI*2);c.stroke();}}
-   const shade=c.createLinearGradient(0,0,0,840);shade.addColorStop(0,'rgba(4,10,14,.08)');shade.addColorStop(.48,'rgba(4,10,14,.48)');shade.addColorStop(1,'rgba(4,10,14,.15)');c.fillStyle=shade;c.fillRect(0,0,1280,840);
-   c.textAlign='center';c.fillStyle='#c9d8d4';c.font='24px "Consolas", "Courier New", monospace';c.fillText(spec.subtitle||'',640,250,1100);
-   c.fillStyle='#eff3ed';c.font=`300 ${spec.titleZh?80:92}px "Consolas", "Courier New", monospace`;
-   const lines=cardLines(spec),lineHeight=spec.titleZh?96:105,firstLine=(spec.titleZh?418:445)-(lines.length-1)*lineHeight/2;
-   const chineseBaseline=firstLine+(lines.length-1)*lineHeight+82;
-   c.shadowColor='rgba(4,10,14,.7)';c.shadowBlur=14;
-   lines.forEach((line,i)=>c.fillText(line,640,firstLine+i*lineHeight,1090));
-   if(spec.titleZh){c.font='400 38px "Microsoft YaHei", sans-serif';c.fillStyle='#e3ece6';c.fillText(spec.titleZh,640,chineseBaseline,1080);}
-   c.shadowBlur=0;c.fillStyle='#c3d5d1';c.font='25px "Microsoft YaHei", sans-serif';c.fillText(spec.note||'',640,637,1080);c.textAlign='left';
-  };
+  const draw=ctx=>paintBoard(ctx,spec,cover);
   const surface=canvasTexture(1280,840,draw);
   const face=mesh(setUV(new T.ShapeGeometry(shape,8),3.5,2.3),new T.MeshBasicMaterial({map:surface.texture,side:T.FrontSide,depthWrite:true}),group,[0,0,.044]);
   face.userData.detail=spec.id;pickables.push(face);opaque.push(base,edge);
@@ -149,7 +186,7 @@ export async function buildWorld({mobile=false,documentRef=document,onTexture=()
  const ribbonMaterial=new T.ShaderMaterial({uniforms:ribbonUniforms,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,vertexShader:'uniform float uTime;varying vec2 vUv;void main(){vUv=uv;vec3 p=position;p.y+=sin(uv.x*18.-uTime*.7)*.12;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',fragmentShader:'uniform float uTime,uOpacity;varying vec2 vUv;void main(){float edge=pow(sin(vUv.y*3.14159),3.);float vein=pow(max(0.,1.-abs(vUv.y-.5-sin(vUv.x*25.-uTime*.4)*.15)*5.),5.);float fade=sin(vUv.x*3.14159);float fibers=pow(.5+.5*sin(vUv.y*6.2831+sin(vUv.x*6.)*.6),3.);vec3 col=mix(vec3(.32,.008,.055),vec3(.95,.68,.61),max(vein*.9,fibers*.78));gl_FragColor=vec4(col,edge*fade*uOpacity*(.4+vein*.5+fibers*.12));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
  const ribbons=new T.Group();emblem.add(ribbons);for(let k=0;k<2;k++)ribbons.add(new T.Mesh(flowingRibbonGeometry(k*.8),ribbonMaterial));
  const result = {
-  world,emblem,lens,arcs,jellyfish,streamers,flowUniforms,ribbons,ribbonUniforms,intro,
+  world,emblem,lens,glass,mark,lensTime,arcs,jellyfish,streamers,flowUniforms,ribbons,ribbonUniforms,
   gallery,galleryStructure,spine,tendrils,cardDeck,cards,pickables,opaque,textures,
   materials:{chrome,dark,rose},
   prepareThrough(chapter){

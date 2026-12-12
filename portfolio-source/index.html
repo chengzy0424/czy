@@ -38,7 +38,23 @@
       </div>
       <a class="exhibition-invite" href="./exhibition.html?scene=gallery" aria-labelledby="exhibition-invite-title" aria-describedby="exhibition-invite-description">
         <span class="portal-art" aria-hidden="true">
-          <img src="./src/images/portal.webp" width="1000" height="1000" alt="" fetchpriority="high"/>
+          <img src="./src/images/portal.webp" width="1000" height="1000" alt="" fetchpriority="high" onload="this.classList.add('loaded')"/>
+          <svg class="portal-outline" viewBox="0 0 1000 1000" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="opal" x1="0" y1="0" x2=".84" y2="1">
+                <stop stop-color="#84dadd"/><stop offset=".28" stop-color="#af547f"/>
+                <stop offset=".52" stop-color="#365571"/><stop offset=".74" stop-color="#a6edeb"/>
+                <stop offset="1" stop-color="#e764a6"/>
+              </linearGradient>
+            </defs>
+            <g stroke="url(#opal)" transform="rotate(-34 500 480)">
+              <ellipse cx="500" cy="480" rx="229" ry="301" stroke-width="45" opacity=".16"/>
+              <ellipse cx="500" cy="480" rx="250" ry="324" stroke-width="2"/>
+              <ellipse cx="500" cy="480" rx="207" ry="277" stroke-width="3" opacity=".62"/>
+              <ellipse cx="500" cy="480" rx="271" ry="345" opacity=".45"/>
+            </g>
+            <path d="M7 5H33L8 30H34M20 5L33 18M8 18L20 30" transform="translate(363 370) rotate(5) scale(7 6.2)" stroke="url(#opal)" stroke-width="1.9"/>
+          </svg>
           <canvas></canvas>
         </span>
         <span class="portal-link">

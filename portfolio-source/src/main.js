@@ -224,6 +224,7 @@ const reviewTargets={emblem:'home',intro:'intro',gallery:'spatial-gallery',machi
 function positionEntry(){
  if(reviewTargets[previewScene]){
   if(previewParams.get('still')==='1')setReduced(true);
+  if(previewScene==='gallery'&&scrollY>0)return;
   const target=$('#'+reviewTargets[previewScene]);
   window.scrollTo({top:target.offsetTop,behavior:'instant'});
  }else if(location.hash){

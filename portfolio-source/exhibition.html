@@ -6,6 +6,11 @@
 <title>程子悦 · 创意展厅</title><link rel="icon" href="./mark.svg" type="image/svg+xml"/><link rel="stylesheet" href="./src/style.css"/><link rel="stylesheet" href="./src/space.css"/>
 <link rel="stylesheet" href="./src/portfolio.css"/><link rel="stylesheet" href="./src/toolkit.css"/></head>
 <body>
+<script>
+if (new URLSearchParams(location.search).get('scene') === 'gallery' || location.hash === '#spatial-gallery') {
+  document.documentElement.classList.add('gallery-entry');
+}
+</script>
 <a class="skip-link" href="#works">跳过探索，查看作品</a>
 <div id="visual" aria-hidden="true"><span class="static-emblem"></span></div><div class="reading-shade" aria-hidden="true"></div>
 <div class="entry-particles" aria-hidden="true">
@@ -17,12 +22,11 @@
 // while the 3D renderer is downloading and preparing the interactive view.
 (() => {
   const params = new URLSearchParams(location.search);
-  const gallery = params.get('scene') === 'gallery' || location.hash === '#spatial-gallery';
+  const gallery = document.documentElement.classList.contains('gallery-entry');
   const layer = document.querySelector('.entry-particles');
-  if (gallery) document.documentElement.classList.add('gallery-entry');
   if (params.get('still') === '1') layer.classList.add('still');
   const colors = gallery
-    ? ['#97cac5', '#99a1bc', '#c588b5', '#a95e95']
+    ? ['#b1e6df', '#a4b8db', '#eca8d2', '#b06aa3']
     : ['#d19476', '#8aaeb2', '#d4ba97', '#8f628a'];
   let seed = 217;
   function random() {
@@ -38,7 +42,7 @@
       const phase = t * Math.PI * 4.5 + index * 2.8;
       const x = 320 + Math.sin(phase) * 94 + spread * 116;
       const y = t * 830 - 15 + Math.cos(phase) * 19;
-      const radius = .6 + random() ** 3 * 2.3;
+      const radius = .75 + random() ** 3 * 2.6;
       ctx.fillStyle = colors[Math.floor(random() * colors.length)];
       ctx.globalAlpha = .35 + random() * .55;
       ctx.beginPath();
@@ -118,6 +122,12 @@
   </nav>
  </div>
 </section>
+<script>
+// Land on the particle field at the gallery, even before the module arrives.
+if (document.documentElement.classList.contains('gallery-entry')) {
+  window.scrollTo({top:document.getElementById('spatial-gallery').offsetTop,behavior:'instant'});
+}
+</script>
 <section id="machine" class="space-stage machine-stage" aria-labelledby="machine-title">
  <div class="stage-sticky">
   <div class="stage-copy machine-copy"><p class="section-label">MOTION & FILM</p><h2 id="machine-title">让想法，<br/>有自己的节奏。</h2><p class="film-credits"><span>《墨菲定律》</span><span>《海勒姆定律》</span><span>《熟悉的陷阱》</span><span>《AI 发展史》</span><span>《SHIFT / FLOW》</span><span>《红豆》</span><small>六部个人影像作品</small></p><button type="button" class="text-action" data-detail="ae">了解影像作品 <span aria-hidden="true">↗</span></button></div>

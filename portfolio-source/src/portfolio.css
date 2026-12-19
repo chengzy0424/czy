@@ -143,6 +143,7 @@
 .game-work:last-child{margin-bottom:0}
 .game-work .project-copy,.films-panel>article{min-width:0}
 .films-panel{grid-template-columns:repeat(2,minmax(0,1fr));gap:64px 48px}
+@media(max-width:760px){.is-playing .player-toolbar select{max-width:calc(100% - 44px)}}
 .detail-layout{column-gap:44px}
 @media(max-width:760px){
  .game-work,.game-work:nth-child(even){row-gap:30px;margin-bottom:80px}

@@ -647,9 +647,9 @@ dialog::backdrop { background: rgb(3 7 12 / 89%); }
   .dialog-header { gap: 6px; }
   .dialog-header h2 { font-size: 14px; }
   .dialog-close { gap: 6px; padding: 0 4px; }
-  .player-toolbar { display: grid; gap: 10px; font-size: 13px; }
+  .player-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; font-size: 13px; }
   .player-toolbar label { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .player-toolbar select { max-width: 68%; }
+  .player-toolbar select { max-width: calc(100% - 44px); }
   .player-title { font-size: 22px; }
 }
 @media (max-width: 385px) {

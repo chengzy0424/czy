@@ -30,3 +30,21 @@ test('data saver avoids speculative media traffic entirely',async()=>{
  let fetched=false;const cache=createSegmentWarmup({pageURL,constrained:()=>true,fetcher:async()=>{fetched=true;return response(32);}});
  await cache.warm('./media/stream-v1/town/master.m3u8','low');assert.equal(fetched,false);cache.clear();
 });
+
+test('a cold click shares its in-flight request and retries after a failed preload',async()=>{
+ let count=0,finish;
+ const cache=createSegmentWarmup({pageURL,constrained:()=>true,fetcher:()=>{
+  count++;
+  return count===1?Promise.reject(new Error('offline')):new Promise(resolve=>finish=resolve);
+ }});
+ const path='./media/stream-v4-films/town/master.m3u8',url=new URL('saving/part-000.m4s',new URL(path,pageURL())).href;
+ await cache.warm(path,'saving',true);
+ assert.equal(cache.pending(url),undefined);
+ const click=cache.warm(path,'saving',true);
+ assert.equal(cache.warm(path,'saving',true),click);
+ const pending=cache.pending(url);
+ assert.ok(pending);assert.equal(cache.pending(url.replace('000','001')),undefined);
+ finish(response(320));await pending;
+ assert.equal(cache.get(url).data.byteLength,320);
+ assert.equal(cache.pending(url),undefined);assert.equal(count,2);cache.clear();
+});

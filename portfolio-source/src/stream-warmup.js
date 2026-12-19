@@ -5,8 +5,8 @@ export function createSegmentWarmup({fetcher=(...args)=>fetch(...args),now=()=>p
  let entry;
  const canonical=url=>new URL(url,pageURL()).href.replace('https://raw.githubusercontent.com/chengzy0424/czy/main/','https://chengzy0424.github.io/czy/');
  return {
-  warm(path,level){
-   if(constrained())return Promise.resolve();
+  warm(path,level,requested=false){
+   if(!requested&&constrained())return Promise.resolve();
    const url=new URL(level+'/part-000.m4s',new URL(path,pageURL())).href;
    if(entry?.url===url)return entry.promise;
    entry?.controller.abort();
@@ -21,10 +21,23 @@ export function createSegmentWarmup({fetcher=(...args)=>fetch(...args),now=()=>p
      if(entry!==current||current.controller.signal.aborted||data.byteLength>512*1024)return;
      current.elapsed=Math.max(1,now()-current.started);current.data=data;
     }catch{/* Warmup is optional; the normal player retains its route retries. */}
-    finally{clearTimeout(timeout);}
+    finally{clearTimeout(timeout);if(entry===current&&!current.data)entry=undefined;}
    })();return current.promise;
   },
   get(url){return entry?.data&&canonical(url)===canonical(entry.url)?entry:undefined;},
+  // A tap often reaches HLS before the first response. Give that request
+  // a bounded head start. A slow or failed attempt yields to normal retries.
+  pending(url){
+   const current=entry;
+   if(!current||current.data||canonical(url)!==canonical(current.url))return;
+   return new Promise(resolve=>{
+    const timer=setTimeout(()=>{
+     if(entry===current&&!current.data){entry=undefined;current.controller.abort();}
+     resolve();
+    },Math.max(0,1900-(now()-current.started)));
+    current.promise.then(()=>{clearTimeout(timer);resolve();});
+   });
+  },
   clear(){entry?.controller.abort();entry=undefined;}
  };
 }

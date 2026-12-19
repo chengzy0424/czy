@@ -83,7 +83,7 @@ export const CARD_SPECS=[
  {id:'goose',printedTitle:true,title:'GOOSE GAME',lines:['GOOSE GAME'],titleZh:'抓大鹅',subtitle:'UNITY / MATCH 3',note:'三消收集 · 关卡与道具',image:'./art/goose-960.webp'},
  {id:'echo',printedTitle:true,title:'ECHO OF RUIN',lines:['ECHO OF','RUIN'],titleZh:'残响墟境',subtitle:'UNITY / ARPG',note:'动作角色扮演 · 近战与技能',image:'./art/echo-960.webp'},
  {id:'boe',titleZh:'设备界面设计',title:'DEVICE INTERFACES',lines:['DEVICE','INTERFACES'],subtitle:'ANDROID / KOTLIN',note:'BOE 实习 · 经历与职责'},
- {id:'ae',titleZh:'动态影像',title:'MOTION FILM',lines:['MOTION','FILM'],subtitle:'AE / VIBE CODING',note:'六部个人影像作品',image:'./art/20261106/familiar-960.webp'},
- {id:'lab',titleZh:'AI 视觉短片',title:'THE LAB',lines:['THE LAB'],subtitle:'AIGC / EXPLORATION',note:'空格里的小镇 · 一弧之间 · 女侠剑舞',image:'./art/20261106/town-960.webp'}
+ {id:'ae',titleZh:'动态影像',title:'MOTION FILM',lines:['MOTION','FILM'],subtitle:'AE / VIBE CODING',note:'回声工厂等六部个人影像',image:'./art/films-v4/echo-factory-960.webp'},
+ {id:'lab',titleZh:'AI 视觉短片',title:'THE LAB',lines:['THE LAB'],subtitle:'AIGC / EXPLORATION',note:'红豆、空格里的小镇等四部作品',image:'./art/films-v4/red-bean-960.webp'}
 ].map((spec,index)=>{const pose=galleryCardPose(index,2);return {...spec,position:pose.position,rotation:pose.rotation[1]};});
 

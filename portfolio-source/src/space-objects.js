@@ -43,13 +43,15 @@ function drawSignal(ctx) {
   ctx.restore();
 }
 
-// Keep the entire 16:9 source frame. The lower strip is separate from
+// Keep the entire source frame, including 4:3 films. The lower strip is separate from
 // the image so a painted title or film subtitle is never cropped away.
 function paintBoard(ctx, spec, cover) {
   ctx.fillStyle = '#09121a';
   ctx.fillRect(0, 0, 1280, 840);
   if (cover) {
-    ctx.drawImage(cover, 0, 0, 1280, 720);
+    const scale = Math.min(1280/cover.width,720/cover.height);
+    const width = cover.width*scale, height = cover.height*scale;
+    ctx.drawImage(cover, (1280-width)/2, (720-height)/2, width, height);
   } else {
     const field = ctx.createLinearGradient(0, 0, 1280, 720);
     field.addColorStop(0, '#193441');

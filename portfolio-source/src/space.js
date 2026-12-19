@@ -24,7 +24,11 @@ const vertex=`
    p.y=-.75-travel*4.9;p.z=cos(travel*5.7)*radius+.25;p.x+=sin(phase*1.7+travel*17.)*.16;
    float flare=max(sin(clamp(uChapter,0.,1.)*3.14159),smoothstep(4.,5.,uChapter));p.x+=sin(travel*3.14159)*flare*1.7*branch;
   }
-  else if(region<1.5){float a=uGalleryTurn;float x=p.x;p.x=x*cos(a)+p.z*sin(a);p.z=-x*sin(a)+p.z*cos(a);p.x+=sin(p.y*3.+phase)*.13;p.y+=sin(phase+p.y*.7)*.12;}
+  else if(region<1.5){
+   float a=uGalleryTurn+.052*sin(phase+p.y*.82)+.14*uPassage;
+   float x=p.x;p.x=x*cos(a)+p.z*sin(a);p.z=-x*sin(a)+p.z*cos(a);
+   p.x+=sin(p.y*3.+phase)*.13;p.y+=sin(phase+p.y*.7)*.12;
+  }
   else if(region<2.5){float a=uCoreTurn+sin(p.y*2.+phase)*.035;float x=p.x;p.x=x*cos(a)+p.z*sin(a);p.z=-x*sin(a)+p.z*cos(a);p.y+=sin(phase)*.055;}
   else {float x=p.x-mix(2.,.4,uMobile);float a=uTime*.06;p.x=mix(2.,.4,uMobile)+x*cos(a)-p.y*sin(a);p.y=x*sin(a)+p.y*cos(a);p.z+=sin(phase+p.y)*.24;}
   if((region<.5||region>2.5)&&uChapter>4.){p.x-=mix(2.,.4,uMobile);p.x=p.x*1.3+(region<.5?1.3:2.2);p.y-=(region<.5?39.9:42.7)+uAfterShift;p.z-=.6;}
@@ -46,6 +50,15 @@ const vertex=`
   vTint=aTint;if(uChapter>4.&&(region<.5||region>2.5))vTint=mix(aTint,vec3(.7,.028,.08),.3+seed*.2);vAlpha=(.25+seed*.48)*(1.-smoothstep(13.,34.,-mv.z))*mix(1.,.7,bokeh);
   if(region>2.5)vAlpha*=uChapter>4.?1.0:(.08+smoothstep(.2,.85,uChapter)*.7)*(1.-smoothstep(1.1,1.55,uChapter));
   if(region>1.5&&region<2.5)vAlpha*=1.45;
+  // Light runs down the existing helix and scatters at the cursor. Depth
+  // testing keeps both the wave and the beads behind the project artwork.
+  if(vBead>.5){
+   float wave=pow(max(0.,cos(p.y*1.43+uTime*1.76+seed*.95)),10.);
+   float spark=wave*(.25+.75*aMeta.z)+weight*.85+wake*.23;
+   vTint=mix(aTint,vec3(.38,.96,1.),.2*wave)+vec3(.4,.62,.7)*spark;
+   vAlpha=min(.98,vAlpha+spark*.42);
+   gl_PointSize*=1.+.32*spark;
+  }
  }`;
 const fragment=`varying vec3 vTint;varying float vAlpha,vStreak,vAngle,vBead;void main(){vec2 uv=gl_PointCoord-.5;uv=mat2(cos(vAngle),-sin(vAngle),sin(vAngle),cos(vAngle))*uv;uv.x*=mix(1.,5.,vStreak);float r=length(uv);if(r>.5)discard;vec3 normal=vec3(uv*2.,sqrt(max(0.,1.-dot(uv*2.,uv*2.))));float light=.22+max(0.,dot(normal,normalize(vec3(-.6,.7,1.))))*.95;float spec=pow(max(0.,dot(normal,normalize(vec3(-.4,.45,1.)))),24.);float a=(1.-smoothstep(mix(.12,.36,vBead),.5,r))*vAlpha;gl_FragColor=vec4(vTint*mix(1.+(1.-smoothstep(0.,.17,r))*.65,light,vBead)+spec*.17*vBead,a);
 #include <tonemapping_fragment>
@@ -65,7 +78,7 @@ export async function createSpace({container,state,onFailure=()=>{},onRestore=()
  const coarse=matchMedia('(pointer:coarse)').matches;
  const smallScreen=matchMedia('(max-width:760px)');
  const landscape=matchMedia('(min-width:540px) and (max-height:585px) and (orientation:landscape)');
- const compact=coarse||smallScreen.matches;
+ const compact=coarse||smallScreen.matches||navigator.hardwareConcurrency<=4||navigator.deviceMemory<=4;
  let mobile=smallScreen.matches&&!landscape.matches;
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
  renderer.info.autoReset=false;
@@ -78,7 +91,7 @@ export async function createSpace({container,state,onFailure=()=>{},onRestore=()
   const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color,side:T.DoubleSide}));panel.material.color.multiplyScalar(2.5);panel.position.set(x,y,z);panel.lookAt(0,0,0);environment.add(panel);
  }
  await yieldControl();
- const pmrem=new T.PMREMGenerator(renderer),env=pmrem.fromScene(environment,.03,.1,100,{size:128});scene.environment=env.texture;scene.environmentIntensity=.8;environment.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});pmrem.dispose();
+ const pmrem=new T.PMREMGenerator(renderer),env=pmrem.fromScene(environment,.03,.1,100,{size:compact?64:128});scene.environment=env.texture;scene.environmentIntensity=.8;environment.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});pmrem.dispose();
  await yieldControl();
  let raf=0,disposed=false,lost=false,time=0,last=0,nextFrameAt=0,progress=state.chapter||0,force=0,forceVelocity=0,desiredForce=0,quality=1,frames=0,drawMs=0,frameTimes=[],slowWindows=0;
  renderer.debug.onShaderError=(gl,program,vertexShader,fragmentShader)=>{
@@ -272,7 +285,17 @@ export async function createSpace({container,state,onFailure=()=>{},onRestore=()
   renderer.render(scene,camera);
   if(lost)return;drawMs=performance.now()-start;frames++;
   document.body.classList.add('webgl-ready');
-  if(frames%180===0&&frameTimes.length>150){const sorted=[...frameTimes].sort((a,b)=>a-b);slowWindows=sorted[Math.floor(sorted.length*.9)]>29?slowWindows+1:0;if(slowWindows>=2&&quality===1){quality=.75;geo.setDrawRange(0,Math.floor(count*.72));resize();}}
+  // React after two sustained slow windows. Ignore isolated first-frame
+  // compilation and tab changes. Never resize while a video is foregrounded.
+  if(frames%30===0&&frameTimes.length>=30&&!state.reduced&&quality>.5){
+   const slow=frameTimes.slice(-30).filter(ms=>ms>(quality===1?29:43)).length;
+   slowWindows=slow>=12?slowWindows+1:0;
+   if(slowWindows>=2){
+    quality-=.25;slowWindows=0;
+    geo.setDrawRange(0,Math.floor(count*(quality===.75?.72:.48)));
+    resize();
+   }
+  }
   if(!state.reduced&&!raf)raf=requestAnimationFrame(draw);
  }
  function wake(){if(sceneInitialized&&!raf&&!disposed&&!lost&&!state.modal&&!state.offscreen&&!document.hidden){last=0;nextFrameAt=0;raf=requestAnimationFrame(draw);}}

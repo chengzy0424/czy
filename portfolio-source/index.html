@@ -20,6 +20,7 @@
     <a href="#works">代表项目</a>
     <a href="#technical">开发实践</a>
     <a href="#experience">经历</a>
+    <a href="#other-work">影像作品</a>
     <a href="./exhibition.html">创意展厅 <span aria-hidden="true">↗</span></a>
   </nav>
   <a class="nav-resume" href="./resume/cheng-ziyue-unity.pdf" download="程子悦_Unity游戏开发简历.pdf">下载简历 <span class="download-icon" aria-hidden="true"></span></a>
@@ -38,7 +39,10 @@
       </div>
       <a class="exhibition-invite" href="./exhibition.html?scene=gallery" aria-labelledby="exhibition-invite-title" aria-describedby="exhibition-invite-description">
         <span class="portal-art" aria-hidden="true">
-          <img src="./src/images/portal.webp" width="1000" height="1000" alt="" fetchpriority="high" onload="this.classList.add('loaded')"/>
+          <picture>
+            <source media="(max-width: 700px)" srcset="./src/images/portal-small.webp"/>
+            <img src="./src/images/portal.webp" width="900" height="900" alt="" fetchpriority="high" onload="this.classList.add('loaded');this.parentElement.classList.add('loaded')"/>
+          </picture>
           <svg class="portal-outline" viewBox="0 0 1000 1000" fill="none" aria-hidden="true">
             <defs>
               <linearGradient id="opal" x1="0" y1="0" x2=".84" y2="1">
@@ -60,7 +64,7 @@
         <span class="portal-link">
           <span class="exhibition-invite-copy">
             <strong id="exhibition-invite-title">进入 3D 创意展厅</strong>
-            <span id="exhibition-invite-description">Three.js · 实时粒子交互</span>
+            <span id="exhibition-invite-description">体验我设计的实时粒子特效</span>
           </span>
           <span class="exhibition-invite-arrow" aria-hidden="true">↗</span>
         </span>
@@ -174,8 +178,23 @@
   </div></section>
 
   <section class="other-work section wrap" id="other-work" aria-labelledby="other-work-title">
-    <div class="other-heading"><h2 id="other-work-title">更多创作</h2><p>六部 AE 影像与三部 AIGC 短片</p><a class="text-link" href="./exhibition.html#works">浏览影像与完整作品 <span aria-hidden="true">↗</span></a></div>
-    <div class="film-pair"><a href="./exhibition.html?collection=films#works"><img src="./art/20261106/murphy-480.webp" srcset="./art/20261106/murphy-480.webp 480w, ./art/20261106/murphy-960.webp 960w" sizes="(max-width:620px) 90vw, 43vw" alt="墨菲定律影片的实际画面" width="1600" height="900" loading="lazy" decoding="async"/><span>AE 影像 · 墨菲定律 <span aria-hidden="true">↗</span></span></a><a href="./exhibition.html?collection=lab#works"><img src="./art/20261106/town-480.webp" srcset="./art/20261106/town-480.webp 480w, ./art/20261106/town-960.webp 960w" sizes="(max-width:620px) 90vw, 43vw" alt="空格里的小镇影片的实际画面" width="1600" height="900" loading="lazy" decoding="async"/><span>AIGC 视觉 · 空格里的小镇 <span aria-hidden="true">↗</span></span></a></div>
+    <div class="other-heading"><h2 id="other-work-title">影像作品</h2><p>从一枚邮票，到一尾游鱼。</p></div>
+    <div class="film-pair">
+      <article>
+        <button type="button" class="screening" data-film="echo-factory" aria-label="播放《回声工厂 · 把海寄给你》，00:42">
+          <img src="./art/films-v4/echo-factory-960.webp" srcset="./art/films-v4/echo-factory-480.webp 480w, ./art/films-v4/echo-factory-960.webp 960w, ./art/films-v4/echo-factory-1440.webp 1440w" sizes="(max-width:700px) 90vw, 43vw" alt="" width="960" height="720" loading="lazy" decoding="async"/>
+          <span class="screening-play" aria-hidden="true"></span><time>00:42</time>
+        </button>
+        <div class="film-caption"><h3>回声工厂 · 把海寄给你</h3><a class="text-link" href="./exhibition.html?collection=films#works">全部 6 部 AE 影像 <span aria-hidden="true">↗</span></a></div>
+      </article>
+      <article>
+        <button type="button" class="screening" data-film="red-bean" aria-label="播放《红豆 · 归舟》，03:56">
+          <img src="./art/films-v4/red-bean-960.webp" srcset="./art/films-v4/red-bean-480.webp 480w, ./art/films-v4/red-bean-960.webp 960w, ./art/films-v4/red-bean-1440.webp 1440w" sizes="(max-width:700px) 90vw, 43vw" alt="" width="960" height="540" loading="lazy" decoding="async"/>
+          <span class="screening-play" aria-hidden="true"></span><time>03:56</time>
+        </button>
+        <div class="film-caption"><h3>红豆 · 归舟</h3><a class="text-link" href="./exhibition.html?collection=lab#works">全部 4 部 AIGC 视觉 <span aria-hidden="true">↗</span></a></div>
+      </article>
+    </div>
     <details class="toolkit"><summary>开发与创作工具 <span aria-hidden="true">＋</span></summary><ul class="tool-list" role="list">
       <li><span class="tool-icon unity-icon"><img src="./src/icons/unity.png" alt="" width="89" height="100" loading="lazy"/></span><span>Unity</span></li>
       <li><span class="tool-icon"><img src="./src/icons/android-studio.svg" alt="" width="60" height="60" loading="lazy"/></span><span>Android Studio</span></li>

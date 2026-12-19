@@ -10,8 +10,9 @@ function orbitMaterial(uniforms) {
     vertexShader:`
       attribute vec3 aSeed;
       varying vec3 vTint;
-      varying float vAlpha;
+      varying float vAlpha, vFlare;
       uniform float uTime, uHover, uScale;
+      uniform vec2 uPointer;
       void main() {
         float seed=aSeed.x;
         float speed=.045 + .065*aSeed.y;
@@ -20,20 +21,36 @@ function orbitMaterial(uniforms) {
         p.xy=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p.xy;
         p.z+=sin(uTime*.31 + seed*25.)*.056;
         vec4 mv=modelViewMatrix*vec4(p,1.);
-        float size=.44+pow(aSeed.z,7.)*4.3;
+        // A wave travels through the two dense arcs. Only the nearby dust
+        // responds to the pointer, leaving the centre of the signature clear.
+        vec2 delta=mv.xy-uPointer*(-mv.z*.3153);
+        float nearCursor=exp(-dot(delta,delta)*5.3)*uHover;
+        mv.xy+=nearCursor*(delta*.7+vec2(-delta.y,delta.x)*.55);
+        float phase=dot(normalize(p.xy),vec2(cos(uTime*.62),sin(uTime*.62)));
+        float pulse=pow(abs(phase),22.);
+        float energy=pulse+.88*nearCursor;
+        float size=.62+pow(aSeed.z,7.)*4.8;
         float glint=pow(max(0.,sin(uTime*.83+seed*300.)),12.);
-        vTint=mix(vec3(.38,.75,.85),vec3(.84,.63,1.),smoothstep(-1.,.95,p.x));
-        vTint=mix(vTint,vec3(1.,.56,.3),step(.89,seed));
-        vAlpha=(.11+.67*aSeed.y+.6*glint)*(.81+.19*uHover);
+        vTint=mix(vec3(.25,.86,1.),vec3(1.,.51,.75),smoothstep(-1.,.95,p.x));
+        vTint=mix(vTint,vec3(1.,.76,.5),step(.93,seed));
+        vTint=mix(vTint,vec3(.93,1.,1.),min(.9,energy*.46));
+        vFlare=smoothstep(.95,1.,aSeed.z)*min(1.,glint+energy);
+        vAlpha=(.17+.64*aSeed.y+.5*glint+.37*energy)*(.84+.16*uHover);
         gl_Position=projectionMatrix*mv;
-        gl_PointSize=clamp((size+glint)*uScale*6./-mv.z,1.,12.);
+        gl_PointSize=clamp((size+glint+energy+vFlare*17.)*uScale*6./-mv.z,1.,35.);
       }`,
     fragmentShader:`
       varying vec3 vTint;
-      varying float vAlpha;
+      varying float vAlpha, vFlare;
       void main() {
-        float distance=length(gl_PointCoord-.5);
-        float opacity=1.-smoothstep(.03,.5,distance);
+        vec2 p=abs(gl_PointCoord-.5);
+        float r=length(p);
+        float opacity=1.-smoothstep(.025,.5,r);
+        if(vFlare>.01){
+          float ray=1.-smoothstep(0.,.045,min(p.x,p.y));
+          float light=(.25+ray)*opacity*opacity+1.-smoothstep(.02,.14,r);
+          opacity=mix(opacity,light,sqrt(vFlare));
+        }
         gl_FragColor=vec4(vTint, vAlpha*opacity);
       }`
   });
@@ -59,12 +76,11 @@ function orbitDust(uniforms, count) {
 }
 
 function filaments() {
-  const group = new T.Group();
+  const points = [], colors = [], indices = [];
   for (let i = 0; i < 4; i++) {
-    const points = [];
-    const colors = [];
     const tint = new T.Color();
     for (let step = 0; step <= 360; step++) {
+      if(step)indices.push(points.length-1,points.length);
       const t = step / 360;
       const a = t * turn * .91 + (i < 2 ? -.61 : 2.54);
       const radius = 1.2 + .12 * Math.cos(a*2+.47) + .027*i + .04*Math.sin(a*3+i);
@@ -73,17 +89,17 @@ function filaments() {
       tint.setRGB(i < 2 ? .42 : .91, i < 2 ? .95 : .34, .95).multiplyScalar(brightness);
       colors.push(tint.r, tint.g, tint.b);
     }
-    const geometry = new T.BufferGeometry().setFromPoints(points);
-    geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    const material = new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.51,depthWrite:false,blending:T.AdditiveBlending});
-    group.add(new T.Line(geometry, material));
   }
-  return group;
+  const geometry = new T.BufferGeometry().setFromPoints(points);
+  geometry.setIndex(indices);
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  const material = new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.63,depthWrite:false,blending:T.AdditiveBlending});
+  return new T.LineSegments(geometry, material);
 }
 
 export function mountPortal(host) {
   const canvas = host.querySelector('canvas');
-  const compact = host.clientWidth < 520;
+  const compact = host.clientWidth < 520 || navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
   const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:true, powerPreference:'low-power'});
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(35, 1, .1, 16);
@@ -91,7 +107,7 @@ export function mountPortal(host) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const toggle = document.getElementById('portal-motion');
   const dialog = document.getElementById('video-dialog');
-  const uniforms = {uTime:{value:0},uHover:{value:0},uScale:{value:1}};
+  const uniforms = {uTime:{value:0},uHover:{value:0},uScale:{value:1},uPointer:{value:new T.Vector2()}};
   const ring = new T.Group();
   scene.add(ring);
   const {glass, mark} = createSignature(compact ? 224 : 352, compact ? 48 : 72, uniforms.uTime, uniforms.uHover);
@@ -112,6 +128,8 @@ export function mountPortal(host) {
   let x = 0, y = 0;
   let targetX = 0, targetY = 0;
   let scroll = 0;
+  let slowFrames = 0, economy = false;
+  const pointer = new T.Vector2();
 
   function canRender() {
     return visible && !document.hidden && !dialog.open && !lost &&
@@ -120,17 +138,27 @@ export function mountPortal(host) {
   function render(now) {
     raf = 0;
     if (!canRender()) return;
-    if (last && now-last < (hover ? 15 : 32)) {
+    if (last && now-last < (hover && !economy ? 15 : 32)) {
       raf = requestAnimationFrame(render);
       return;
     }
-    const dt = last ? Math.min(.05, (now - last)/1000) : 0;
+    const elapsed = last ? now-last : 0;
+    const dt = Math.min(.05, elapsed/1000);
+    if (!economy && elapsed) {
+      slowFrames = elapsed>49 ? slowFrames+1 : Math.max(0,slowFrames-1);
+      if (slowFrames>=12) {
+        economy = true;
+        dust.geometry.setDrawRange(0, compact ? 2100 : 3900);
+        resize();
+      }
+    }
     last = now;
     if (!paused && !motion.matches) {
       time += dt;
       x = damp(x, targetX, dt, 5);
       y = damp(y, targetY, dt, 5);
       uniforms.uHover.value = damp(uniforms.uHover.value, hover, dt, 4);
+      uniforms.uPointer.value.lerp(pointer,1-Math.exp(-dt*12));
     }
     uniforms.uTime.value = time;
     const travel = scroll;
@@ -149,7 +177,7 @@ export function mountPortal(host) {
       host.classList.add('portal-ready');
       toggle.hidden = motion.matches;
     }
-    if (canRender()) raf = requestAnimationFrame(render);
+    if (!raf && canRender()) raf = requestAnimationFrame(render);
   }
   function wake() {
     if (!raf && canRender()) {
@@ -158,7 +186,8 @@ export function mountPortal(host) {
     }
   }
   function resize() {
-    const size = Math.min(1260, Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio)));
+    const limit = economy ? 650 : compact ? 900 : 1260;
+    const size = Math.min(limit, Math.round(canvas.clientWidth * Math.min(economy?1:2, devicePixelRatio)));
     if (!size || (ready && canvas.width === size)) return;
     renderer.setSize(size, size, false);
     uniforms.uScale.value = size/740;
@@ -168,6 +197,8 @@ export function mountPortal(host) {
   function move(event) {
     if (event.pointerType === 'touch' || motion.matches) return;
     const bounds = host.getBoundingClientRect();
+    const art = canvas.getBoundingClientRect();
+    pointer.set((event.clientX-art.left)*2/art.width-1,1-(event.clientY-art.top)*2/art.height);
     targetX = T.MathUtils.clamp((event.clientX-bounds.left)/bounds.width*2-1, -1, 1);
     targetY = T.MathUtils.clamp((event.clientY-bounds.top)/bounds.height*2-1, -1, 1);
   }

@@ -83,6 +83,9 @@ export function createStreamPlayer({video,path,levels,fallback,onStatus,onQualit
    mode='native';video.src=nativeMaster;video.load();play();nativeTimer=setTimeout(retryNative,6000);return;
   }
   try{
+   // Start the small first fragment in parallel with the decoder on a cold
+   // click. A previously warmed request is shared with the loader below.
+   if(!at&&selected<0&&!preferredBackup)firstSegment.warm(path,levels[policy.start].key,true);
    const {default:Hls,bootstrap}=await prepareVideoPlayer();if(disposed||token!==generation)return;
    if(!Hls.isSupported()){
     if(video.canPlayType('application/vnd.apple.mpegurl')){mode='native';video.src=nativeMaster;video.load();play();}
@@ -108,6 +111,11 @@ export function createStreamPlayer({video,path,levels,fallback,onStatus,onQualit
     }
     load(context,config,callbacks){
      const resolved=new URL(context.url,location.href);
+     const pending=firstSegment.pending(resolved.href);
+     if(pending){
+      pending.then(()=>{if(!this.cancelled&&!disposed&&token===generation)this.load(context,config,callbacks);});
+      return;
+     }
      const warm=firstSegment.get(resolved.href);
      if(warm){
       this.context=context;const stats=this.stats,end=performance.now();
@@ -140,7 +148,7 @@ export function createStreamPlayer({video,path,levels,fallback,onStatus,onQualit
    hls=new Hls({
     enableWorker:true,lowLatencyMode:false,startPosition:at,startLevel:selected<0?policy.start:selected,
     capLevelToPlayerSize:false,
-    maxBufferLength:24,maxMaxBufferLength:32,backBufferLength:6,maxBufferSize:16*1024*1024,
+    maxBufferLength:policy.autoMax<=1?12:24,maxMaxBufferLength:32,backBufferLength:6,maxBufferSize:16*1024*1024,
     capLevelOnFPSDrop:true,fpsDroppedMonitoringPeriod:4000,fpsDroppedMonitoringThreshold:.12,
     abrMaxWithRealBitrate:true,
     abrEwmaDefaultEstimate:policy.estimate,abrBandWidthFactor:.8,abrBandWidthUpFactor:.7,

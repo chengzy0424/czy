@@ -11,6 +11,8 @@ test('start within mobile bandwidth and keep 60 fps HD opt-in on phones',()=>{
   assert.deepEqual(playbackPolicy(levels,connection),{start:0,autoMax:1,estimate:220000});
  }
  assert.equal(playbackPolicy(levels,{downlink:0}).start,1);
+ assert.deepEqual(playbackPolicy(levels,{effectiveType:'3g',mobile:true}),{start:0,autoMax:2,estimate:220000});
+ assert.equal(playbackPolicy(levels,{downlink:.85}).start,0);
 });
 
 test('native Safari uses the mobile playlist, resolves original HD, and cleans up',async()=>{

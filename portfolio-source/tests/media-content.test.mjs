@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {games,gameMedia,films} from '../src/portfolio.js';
+import {games,gameMedia,films,filmCards} from '../src/portfolio.js';
 import {CARD_SPECS} from '../src/space-path.js';
 import catalog from '../src/stream-catalog.json' with {type:'json'};
 import startup from '../src/stream-startup.json' with {type:'json'};
@@ -11,7 +11,11 @@ test('all portfolio entry points include six games and the replaced film collect
  const home=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.equal(Object.keys(games).length,6);
  assert.equal(Object.values(films).filter(f=>f.group==='ae').length,6);
- assert.equal(Object.values(films).filter(f=>f.group==='aigc').length,3);
+ assert.equal(Object.values(films).filter(f=>f.group==='aigc').length,4);
+ assert.equal(films['red-bean'].group,'aigc');
+ assert.equal(films['echo-factory'].group,'ae');
+ for(const group of ['ae','aigc'])assert.ok(html.includes(filmCards(group)),group+' cards diverged');
+ for(const id of ['red-bean','echo-factory'])assert.ok(home.includes('data-film="'+id+'"'));
  for(const [id,g] of Object.entries(games)){
   assert.ok(html.includes(`data-detail="${id}"`),id+' missing static entry');
   assert.ok(html.includes(g.title)&&html.includes(g.subtitle));
@@ -27,7 +31,12 @@ test('all portfolio entry points include six games and the replaced film collect
 test('every new film and game has matching playable manifests, duration and init metadata',()=>{
  for(const id of [...Object.keys(films),...Object.keys(games)]){
   const item=catalog[id];assert.ok(item?.fallback,id+' missing compatibility video');
-  assert.match(item.path,/stream-v3-20261106/);
+  assert.match(item.path,films[id]?/stream-v4-films/:/stream-v3-20261106/);
+  if(films[id]){
+   assert.deepEqual(item.levels.map(l=>l.height),[240,360,720,1080]);
+   assert.equal(item.levels.at(-1).fps,60);
+   for(const l of item.levels)assert.ok(Math.abs(l.width/l.height-(id==='echo-factory'?4/3:16/9))<.005);
+  }
   const master=startup[item.path]?.data;assert.ok(master?.includes('#EXTM3U'));
   const declared=(films[id]||gameMedia[id]).duration.split(':').map(Number);
   for(const level of item.levels){

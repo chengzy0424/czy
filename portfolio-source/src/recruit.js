@@ -1,4 +1,4 @@
-import {games, startMedia, releaseMedia, prepareVideoPlayer} from './portfolio.js';
+import {games, films, startMedia, releaseMedia, prepareVideoPlayer} from './portfolio.js';
 
 // Keep previously shared links to spatial chapters on the retained exhibition.
 const legacyChapters=new Set(['intro','spatial-gallery','machine','lab','confluence']);
@@ -35,7 +35,7 @@ async function startPortal(){
   }
 }
 let entryObserver;
-if(!navigator.connection?.saveData && window.WebGL2RenderingContext &&
+if(!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType||'') && window.WebGL2RenderingContext &&
    'IntersectionObserver' in window && 'ResizeObserver' in window){
   entryObserver=new IntersectionObserver(([entry])=>{
     portalVisible=entry.isIntersecting;
@@ -77,18 +77,20 @@ previewTabs.forEach((tab,i)=>{
   });
 });
 
-function playGame(id,button){
-  if(!games[id])return;
+function playWork(button){
+  const id=button.dataset.film||button.dataset.play;
+  const item=films[id]||games[id];
+  if(!item||dialog.open)return;
   clearTimeout(warmTimer);
   opener=button;savedScroll=window.scrollY;
-  title.textContent=games[id].title+' · '+games[id].subtitle;
+  title.textContent=films[id]?(item.group==='ae'?'AE 动态影像':'AIGC 视觉')+' · '+item.duration:item.title+' · '+item.subtitle;
   dialog.showModal();document.documentElement.classList.add('dialog-open');
-  startMedia('game',id,slot);
+  startMedia(films[id]?'film':'game',id,slot);
   if(id==='ash'||id==='echo')slot.querySelector('video').poster='./art/recruit/'+id+'-960.webp';
 }
 document.addEventListener('click',event=>{
-  const play=event.target.closest('[data-play]');
-  if(play){playGame(play.dataset.play,play);return;}
+  const play=event.target.closest('[data-play],[data-film]');
+  if(play){playWork(play);return;}
   const jump=event.target.closest('[data-open-case]');
   if(jump){const target=document.getElementById(jump.dataset.openCase);if(target)target.open=true;}
 });
@@ -106,13 +108,13 @@ dialog.addEventListener('close',()=>{
 });
 // Intent warms the existing player; merely browsing requests no video fragments.
 for(const type of ['pointerover','focusin','pointerdown'])document.addEventListener(type,event=>{
-  const button=event.target.closest('[data-play]');if(!button||!games[button.dataset.play])return;
+  const button=event.target.closest('[data-play],[data-film]');if(!button||dialog.open)return;
   clearTimeout(warmTimer);
   if(type==='pointerover'&&event.pointerType==='touch')return;
-  warmTimer=setTimeout(()=>prepareVideoPlayer(button.dataset.play).catch(()=>{}),type==='pointerover'?100:0);
+  warmTimer=setTimeout(()=>prepareVideoPlayer(button.dataset.film||button.dataset.play).catch(()=>{}),type==='pointerover'?140:0);
 });
 document.addEventListener('pointerout',event=>{
-  const button=event.target.closest('[data-play]');
+  const button=event.target.closest('[data-play],[data-film]');
   if(button&&!button.contains(event.relatedTarget))clearTimeout(warmTimer);
 });
 window.addEventListener('pagehide',()=>{clearTimeout(warmTimer);releaseMedia(slot);});
@@ -129,5 +131,5 @@ if(!reduce.matches&&'IntersectionObserver' in window){
   const observer=new IntersectionObserver(entries=>{
     for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add('enter');observer.unobserve(entry.target);}
   },{threshold:.08});
-  document.querySelectorAll('main section h2,.case-study,.archive-grid article,.internship,.film-pair a').forEach(element=>observer.observe(element));
+  document.querySelectorAll('main section h2,.case-study,.archive-grid article,.internship,.film-pair article').forEach(element=>observer.observe(element));
 }

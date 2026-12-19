@@ -108,6 +108,8 @@ const glassFragment = `
       silver += strip(sheen+.29,.0,.11)*vec3(.41,.11,.21);
       color = (.18+.74*face)*silver + (.45+rim)*light;
       color += vec3(.33,.56,.73)*pow(1.-face,2.);
+      float sweep=vLocal.x+.46*vLocal.y-.93*sin(uTime*.57+uHover*.85);
+      color += vec3(.63,.9,1.)*(.09+strip(sweep,.012,.16)*(.25+.25*uHover))*face;
     }
     gl_FragColor = vec4(pow(1.-exp(-color*1.34), vec3(.72)), 1.);
   }`;

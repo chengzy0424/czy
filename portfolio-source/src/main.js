@@ -124,7 +124,17 @@ tabs.forEach((tab,i)=>{
 });
 
 const details={
- boe:'<p class="project-type">ANDROID / KOTLIN / HMI</p><h2 class="detail-heading" id="detail-title">BOE · 智能设备交互 Demo</h2><div class="detail-copy"><p><strong>京东方（BOE）精电显示技术有限公司</strong><br/>PSV 开发部产品开发科 · 电子设计岗</p><p>参与咖啡机、工业 CNC、3D 打印机、洗衣机四款设备的 HMI 界面开发。根据需求梳理操作流程和页面结构，完成高保真 UI、控件与状态设计。</p><p>在 Android Studio 中使用 XML、ConstraintLayout 与 Material Design 组件搭建页面；使用 Kotlin 实现页面跳转、参数设置、状态切换、进度动画、报警弹窗和模式切换。</p><p>通过模拟数据验证操作流程，参与项目评审并根据反馈迭代。最终交付四款可操作 Demo，用于内部验证和演示。</p><p><strong>公开说明：</strong>当前展示经历与职责，界面与视频待确认公开范围后补充。</p></div>'
+ boe:`<p class="project-type">ANDROID / KOTLIN / HMI</p>
+  <h2 class="detail-heading" id="detail-title">BOE · 智能设备交互 Demo</h2>
+  <div class="detail-layout">
+   <div>${$('#panel-software .boe-demo').outerHTML}</div>
+   <div class="detail-copy">
+    <p><strong>京东方（BOE）精电显示技术有限公司</strong><br/>PSV 开发部产品开发科 · 电子设计岗</p>
+    <p>参与咖啡机、工业 CNC、洗衣机、3D 打印机四款设备的 HMI 界面开发。根据需求梳理操作流程和页面结构，完成高保真 UI、控件与状态设计。</p>
+    <p>在 Android Studio 中使用 XML、ConstraintLayout 与 Material Design 组件搭建页面，用 Kotlin 实现页面跳转、参数设置、状态切换、进度动画、报警弹窗和模式切换。</p>
+    <p>通过模拟数据验证操作流程，参与项目评审并根据反馈迭代。最终交付四款可操作 Demo，用于内部验证和演示。</p>
+   </div>
+  </div><div id="player-slot"></div>`
 };
 // Prepare the small shared player before a film click, including touch and deep links.
 // Actual video segments remain click-to-load; the first-screen scene has priority.
@@ -138,7 +148,7 @@ mediaWarmObserver.observe(works);
 let mediaIntentTimer=0;
 for(const eventName of ['pointerover','focusin','pointerdown'])document.addEventListener(eventName,event=>{
  const target=event.target.closest('a[href="#works"],[role="tab"],[data-detail],[data-play],[data-film]');
- if(!target||target.dataset.detail==='boe')return;prepareVideoPlayer().catch(()=>{});
+ if(!target)return;prepareVideoPlayer().catch(()=>{});
  const id=target.dataset.film||target.dataset.play;
  if(id&&eventName!=='pointerdown'){
   clearTimeout(mediaIntentTimer);mediaIntentTimer=setTimeout(()=>{
@@ -151,7 +161,7 @@ function openDetail(id,opener){
  if(!html)return;
  dialog.classList.toggle('game-selection',id==='games');
  if(!dialog.open){lastOpener=opener;savedScroll=scrollY;}state.modal=true;engine?.pause();
- releaseMedia($('#detail-content'),!!opener?.dataset.film);$('#detail-content').classList.remove('is-playing');$('#detail-content').innerHTML=html;
+ releaseMedia($('#detail-content'),!!(opener?.dataset.film||opener?.dataset.play));$('#detail-content').classList.remove('is-playing');$('#detail-content').innerHTML=html;
  prepareVideoPlayer(games[id]?id:undefined).catch(()=>{});
  document.documentElement.classList.add('dialog-open');document.body.classList.add('dialog-open');
  if(!dialog.open)dialog.showModal();dialog.scrollTop=0;$('.dialog-close').focus({preventScroll:true});
@@ -159,7 +169,13 @@ function openDetail(id,opener){
 }
 document.addEventListener('click',event=>{
  const detail=event.target.closest('[data-detail]');if(detail){openDetail(detail.dataset.detail,detail);return;}
- const play=event.target.closest('[data-play]');if(play){startMedia('game',play.dataset.play,$('#player-slot'));return;}
+ const play=event.target.closest('[data-play]');
+ if(play){
+  const id=play.dataset.play;
+  if(!dialog.open)openDetail(id,play);
+  startMedia(games[id]?'game':'demo',id,$('#player-slot'));
+  return;
+ }
  const film=event.target.closest('[data-film]');if(film){
   if(!dialog.open)openDetail(films[film.dataset.film]?.group==='aigc'?'lab':'ae',film);
   startMedia('film',film.dataset.film,$('#player-slot'));

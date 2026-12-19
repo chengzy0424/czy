@@ -1028,5 +1028,56 @@
         "audio": "AAC stereo"
       }
     ]
+  },
+  "boe": {
+    "path": "media/stream-v4-boe/boe/master.m3u8",
+    "fallback": "media/stream-v4-boe/boe/mobile/fallback.mp4",
+    "levels": [
+      {
+        "id": "boe",
+        "level": "saving",
+        "width": 426,
+        "height": 240,
+        "fps": 30,
+        "codec": "avc1.640015",
+        "seconds": 59.866667,
+        "average": 173756,
+        "peak": 209481,
+        "bytes": 1301668,
+        "firstBytes": 46072,
+        "parts": 30,
+        "audio": "AAC mono"
+      },
+      {
+        "id": "boe",
+        "level": "mobile",
+        "width": 640,
+        "height": 360,
+        "fps": 30,
+        "codec": "avc1.64001e",
+        "seconds": 59.866667,
+        "average": 339082,
+        "peak": 418694,
+        "bytes": 2538858,
+        "firstBytes": 87688,
+        "parts": 30,
+        "audio": "AAC mono"
+      },
+      {
+        "id": "boe",
+        "level": "hd",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "codec": "avc1.64001f",
+        "seconds": 59.866667,
+        "average": 1430349,
+        "peak": 1791234,
+        "bytes": 10705172,
+        "firstBytes": 391601,
+        "parts": 30,
+        "audio": "AAC mono"
+      }
+    ]
   }
 }

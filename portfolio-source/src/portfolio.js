@@ -54,12 +54,16 @@ export function gameDetail(id){
 export function filmCards(group='ae'){return Object.entries(films).filter(([,f])=>f.group===group).map(([id,f])=>`<article><button type="button" class="film-cover" data-film="${id}" aria-label="观看${f.title}">${cover(id,f.title+'的实际影片画面')}<span class="film-play"><span aria-hidden="true"></span>播放影片</span></button><p class="film-meta">${group==='ae'?'AE / VIBE CODING':'AIGC / 视觉创作'}<span>${f.duration}</span></p><h3>${f.title}</h3><p>${f.description}</p></article>`).join('');}
 export function filmList(group='ae'){return `<p class="project-type">${group==='ae'?'AE / VIBE CODING':'AIGC / VISUAL EXPLORATIONS'}</p><h2 class="detail-heading" id="detail-title">${group==='ae'?'让想法，变成画面。':'想象，有了新的形状。'}</h2><div class="film-detail-grid">${filmCards(group)}</div><div id="player-slot"></div>`;}
 export function gameList(){return `<p class="project-type">UNITY / SELECTED PROJECTS</p><h2 class="detail-heading" id="detail-title">六个世界，六种体验。</h2><div class="game-picker">${Object.entries(games).map(([id,g])=>`<button data-detail="${id}">${cover(id,g.subtitle+' · '+g.imageNote)}<span>${g.title}<small class="game-picker-subtitle">${g.subtitle}</small><small>${g.genre} / ${gameMedia[id].duration} · 原声演示</small></span><b aria-hidden="true">↗</b></button>`).join('')}</div>`;}
+// Internship recordings share the player without appearing in film or game lists.
+export const demos={
+ boe:{title:'四款设备 HMI 操作演示',duration:'01:00',imageBase:'./art/boe/demo'}
+};
 // Attach sources only after a play action. Closing aborts all segment requests.
 export function startMedia(kind,id,slot){
- const item=kind==='game'?games[id]:films[id],stream=catalog[id];if(!slot||!item||!stream)return;
+ const item=kind==='game'?games[id]:kind==='demo'?demos[id]:films[id],stream=catalog[id];if(!slot||!item||!stream)return;
  releaseMedia(slot,true);slot.replaceChildren();const content=slot.closest('#detail-content');content?.classList.add('is-playing');
- const back=document.createElement('button');back.className='playback-back';back.type='button';back.textContent=kind==='game'?'← 返回项目介绍':'← 返回影片列表';
- back.addEventListener('click',()=>{releaseMedia(slot);slot.replaceChildren();content?.classList.remove('is-playing');document.querySelector('dialog').scrollTop=0;content?.querySelector(kind==='game'?'[data-play]':'[data-film="'+id+'"]')?.focus({preventScroll:true});});slot.append(back);
+ const back=document.createElement('button');back.className='playback-back';back.type='button';back.textContent=kind==='demo'?'← 返回实习经历':kind==='game'?'← 返回项目介绍':'← 返回影片列表';
+ back.addEventListener('click',()=>{releaseMedia(slot);slot.replaceChildren();content?.classList.remove('is-playing');document.querySelector('dialog').scrollTop=0;content?.querySelector(kind==='film'?'[data-film="'+id+'"]':'[data-play]')?.focus({preventScroll:true});});slot.append(back);
  const heading=document.createElement('h3');heading.className='player-title';heading.textContent=item.title;
  if(kind==='game'){const subtitle=document.createElement('small');subtitle.textContent=item.subtitle+' · 玩法演示';heading.append(subtitle);}slot.append(heading);
  const bar=document.createElement('div');bar.className='player-toolbar';const status=document.createElement('p');status.className='player-status';status.setAttribute('role','status');status.textContent='正在准备影片…';bar.append(status);

@@ -1,4 +1,4 @@
-import {games, films, startMedia, releaseMedia, prepareVideoPlayer} from './portfolio.js';
+import {games, films, demos, startMedia, releaseMedia, prepareVideoPlayer} from './portfolio.js';
 
 // Keep previously shared links to spatial chapters on the retained exhibition.
 const legacyChapters=new Set(['intro','spatial-gallery','machine','lab','confluence']);
@@ -79,13 +79,14 @@ previewTabs.forEach((tab,i)=>{
 
 function playWork(button){
   const id=button.dataset.film||button.dataset.play;
-  const item=films[id]||games[id];
+  const item=demos[id]||films[id]||games[id];
   if(!item||dialog.open)return;
   clearTimeout(warmTimer);
   opener=button;savedScroll=window.scrollY;
-  title.textContent=films[id]?(item.group==='ae'?'AE 动态影像':'AIGC 视觉')+' · '+item.duration:item.title+' · '+item.subtitle;
+  title.textContent=demos[id]?'京东方精电实习 · '+item.duration:
+    films[id]?(item.group==='ae'?'AE 动态影像':'AIGC 视觉')+' · '+item.duration:item.title+' · '+item.subtitle;
   dialog.showModal();document.documentElement.classList.add('dialog-open');
-  startMedia(films[id]?'film':'game',id,slot);
+  startMedia(demos[id]?'demo':films[id]?'film':'game',id,slot);
   if(id==='ash'||id==='echo')slot.querySelector('video').poster='./art/recruit/'+id+'-960.webp';
 }
 document.addEventListener('click',event=>{

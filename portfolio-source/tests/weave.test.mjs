@@ -46,7 +46,9 @@ test('details load on demand and return restores opener and scroll',()=>{
  assert.equal(app.dialog.open,false);assert.equal(app.context.scrollY,944);assert.equal(app.focus().dataset.detail,'tower');
  app.click('#tab-software');app.click('[data-detail=boe]');
  assert.ok(app.document.querySelector('#detail-content').textContent.includes('Kotlin'));
- assert.equal(app.document.querySelector('#detail-content img'),null);
+ assert.equal(app.document.querySelector('#detail-content [data-play=boe] img').getAttribute('src'),'./art/boe/demo-960.webp');
+ assert.ok(app.document.querySelector('#detail-content #player-slot'));
+ assert.equal(app.document.querySelector('#detail-content video, #detail-content iframe'),null);
 });
 test('gallery buttons navigate the actual scroll path and open the selected project',()=>{
  const app=setup(true);
